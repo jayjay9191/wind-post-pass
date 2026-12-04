@@ -3373,11 +3373,13 @@ for(const k of [-1,1]){
  const sole=part(bike,box,'#26221d',k*.268,.502,-.052,.118,.026,.255);sole.rotation.x=-.10;
 }
 
-// Cinched saddle-leather waist belt + gleaming brass buckle + hip map/dispatch tube!
+// Cinched saddle-leather waist belt + gleaming brass buckle + hip map/dispatch tube + compact field altimeter radio pouch!
 const waistBelt=part(bike,new T.TorusGeometry(.168,.022,8,28),'#523724',0,1.268,.072,1.06,.86,1);waistBelt.rotation.x=Math.PI/2+.10;
 const beltBuckle=new T.Mesh(box,goggleBrassMat);beltBuckle.position.set(.138,1.262,.182);beltBuckle.rotation.y=.65;beltBuckle.scale.set(.042,.044,.016);bike.add(beltBuckle);
 const mapTube=part(bike,new T.CylinderGeometry(.032,.032,.25,12),'#785235',.205,1.208,.152,1,1,1);mapTube.rotation.set(.35,.22,-.58);
 for(const end of [-.125,.125]){const cap=new T.Mesh(new T.CylinderGeometry(.036,.036,.024,12),goggleBrassMat);cap.position.set(.205+end*.50,1.208+end*.76,.152+end*.32);cap.rotation.set(.35,.22,-.58);bike.add(cap);}
+const radioPouch=part(bike,box,'#484f4c',-.185,1.242,.135,.058,.082,.042);radioPouch.rotation.y=-.55;
+const radioAnt=new T.Mesh(cyl,new T.MeshStandardMaterial({color:'#c6c8c0',metalness:.85,roughness:.22}));radioAnt.position.set(-.195,1.318,.128);radioAnt.scale.set(.004,.095,.004);bike.add(radioAnt);
 
 // Cross-body pebbled leather postal satchel snugged neatly at lower left back
 satchel.position.set(-.148,1.245,.292);satchel.rotation.set(-.065,-.18,-.110);satchel.scale.set(.90,.82,.96);
@@ -3416,8 +3418,30 @@ for(const swatch of ['#9c6847','#b27c55','#855435','#a46c40']){
 }
 
 // ============================================================================
-// 5. VINTAGE MOTORCYCLE BODY DETAILS (ENAMEL PLATE, CHROME MIRRORS, SPEEDO, ETC.)
+// 5. DEATH STRANDING × ALPINE COURIER MOTORCYCLE MASTERWORK
+//    Drilled steel brake rotors, red-orange twin-piston calipers, inverted fork boots,
+//    finned oil-cooler radiator, smoked windscreen, auxiliary trail pods, titanium cargo cage,
+//    5-segment glowing spine telemetry bar & Odradek-inspired brass postal compass!
 // ============================================================================
+const titaniumMat=new T.MeshStandardMaterial({color:'#6e7573',metalness:.80,roughness:.30});
+const gunmetalMat=new T.MeshStandardMaterial({color:'#363c3e',metalness:.72,roughness:.36});
+const caliperMat=new T.MeshStandardMaterial({color:'#c94426',metalness:.58,roughness:.28});
+const auxFogMat=new T.MeshStandardMaterial({color:'#ffcf78',emissive:'#ffaa38',emissiveIntensity:.35,roughness:.18,metalness:.12});
+const dsStrapMat=new T.MeshStandardMaterial({color:'#d89b32',roughness:.72,metalness:.06});
+const motoWetMats=[titaniumMat,gunmetalMat,caliperMat];
+
+// Industrial corner-armored stencil decal for reinforced expedition panniers
+const stencilTex=brushTexture(192,64,(g,w,h)=>{
+ g.fillStyle='#2a3032';g.fillRect(0,0,w,h);
+ g.fillStyle='#e4ab3e';g.fillRect(0,0,26,h);
+ for(let y=-16;y<h+16;y+=16){g.fillStyle='#2a3032';g.beginPath();g.moveTo(0,y);g.lineTo(26,y+10);g.lineTo(26,y+18);g.lineTo(0,y+8);g.closePath();g.fill();}
+ g.fillStyle='#f0e5cc';g.font='bold 24px Consolas,monospace';g.textAlign='left';g.textBaseline='middle';
+ g.fillText('MAIL-07',36,h*.42);
+ g.fillStyle='#8fd6ce';g.font='bold 14px Consolas,monospace';g.fillText('ALPINE EXPRESS',36,h*.76);
+});
+const stencilMat=new T.MeshStandardMaterial({map:stencilTex,roughness:.44,metalness:.18});
+motoWetMats.push(stencilMat);
+
 for(const k of [-1,1]){
  const pannier=new T.Group();pannier.position.set(k*.281,.775,.86);pannier.rotation.set(-.06,k*1.51,-k*.064);pannier.scale.set(1.18,1.04,1.10);bike.add(pannier);
  part(pannier,bagForm,'#855435',0,0,0,1,1,1);
@@ -3427,12 +3451,69 @@ for(const k of [-1,1]){
   part(pannier,box,'#b89861',x,-.047,.159,.062,.044,.014);
   part(pannier,box,'#5c412f',x,-.047,.168,.042,.023,.008);
  }
+ // Reinforced Death-Stranding brushed-alloy corner bumpers + high-vis expedition stencil plaque!
+ for(const [cx,cy] of [[-.23,.14],[.23,.14],[-.23,-.17],[.23,-.17]]){
+  const bumper=new T.Mesh(box,titaniumMat);bumper.position.set(cx,cy,.075);bumper.scale.set(.055,.055,.155);pannier.add(bumper);
+ }
+ const tag=new T.Mesh(new T.PlaneGeometry(.24,.082),stencilMat);tag.position.set(0,-.125,.156);pannier.add(tag);
  cord(pannier,'#d1a16c',[[-.245,.13,.151],[-.205,.009,.153],[-.015,-.069,.152],[.202,.005,.15],[.243,.115,.15]],.0065);
 }
-for(const side of [-1,1])cord(bike,'#9a9c8c',[[side*.147,.668,.391],[side*.177,.809,.623],[side*.187,.983,.796],[side*.183,1.008,.422]],.018);
+// Tubular brushed-titanium Death Stranding rear expedition cargo cage & protective pannier crash bars!
+for(const side of [-1,1]){
+ const cageRail=cord(bike,'#6e7573',[[side*.147,.668,.391],[side*.182,.809,.623],[side*.195,.985,.825],[side*.183,1.012,.422]],.019);
+ cageRail.material=titaniumMat;
+ // Outer titanium pannier guard hoop
+ const hoop=cord(bike,'#6e7573',[[side*.345,.585,.565],[side*.385,.605,.985],[side*.375,.915,1.045],[side*.335,.945,.615]],.014);
+ hoop.material=titaniumMat;
+}
+// Rear horizontal titanium cargo bridge connecting left & right hoops behind the bedroll
+bar(bike,'#6e7573',[-.22,.995,.915],[.22,.995,.915],.018).material=titaniumMat;
+bar(bike,'#6e7573',[-.19,1.095,.895],[.19,1.095,.895],.014).material=titaniumMat;
+
+// DEATH STRANDING DIEGETIC REAR SPINE TELEMETRY BAR (5 vivid Bridges cyan/gold charge segments bolted cleanly onto outer titanium crossbar!)
+const dsSpineHousing=new T.Mesh(box,gunmetalMat);dsSpineHousing.position.set(0,1.116,.924);dsSpineHousing.rotation.x=-.28;dsSpineHousing.scale.set(.252,.044,.044);bike.add(dsSpineHousing);
+for(const cx of [-.082,.082]){const mnt=new T.Mesh(box,titaniumMat);mnt.position.set(cx,1.104,.904);mnt.scale.set(.024,.024,.032);bike.add(mnt);}
+const dsCells=[];
+for(let i=0;i<5;i++){
+ const cMat=new T.MeshStandardMaterial({color:'#05363f',emissive:'#00d8f2',emissiveIntensity:.95,roughness:.16,metalness:.12});
+ const cell=new T.Mesh(box,cMat);
+ cell.position.set(-.090+i*.045,1.121,.945);cell.rotation.x=-.28;cell.scale.set(.031,.018,.010);
+ bike.add(cell);dsCells.push(cMat);
+}
+
+// HERO SIGNATURE: Odradek-Inspired Articulated Folding Brass Alpine Wind-Sensor & Postal Compass!
+// Mounted cleanly on the outer left rear cargo corner — projects outside the satchel silhouette like Sam's shoulder scanner!
+const odradekArm=new T.Group();odradekArm.position.set(-.255,1.045,.835);bike.add(odradekArm);
+const oJoint1=new T.Mesh(cyl,gunmetalMat);oJoint1.scale.set(.024,.042,.024);odradekArm.add(oJoint1);
+const oStrut1=bar(odradekArm,'#363c3e',[0,.01,0],[-.130,.190,-.015],.012);oStrut1.material=gunmetalMat;
+const oElbow=new T.Mesh(motorRound,goggleBrassMat);oElbow.position.set(-.130,.190,-.015);oElbow.scale.set(.018,.018,.018);odradekArm.add(oElbow);
+const oStrut2=bar(odradekArm,'#6e7573',[-.130,.190,-.015],[-.185,.340,-.038],.010);oStrut2.material=titaniumMat;
+const odradekHead=new T.Group();odradekHead.position.set(-.185,.350,-.038);odradekArm.add(odradekHead);
+// Central glowing Bridges cyan->amber compass beacon core (calibrated for saturated ACES glow!)
+const odradekCoreMat=new T.MeshStandardMaterial({color:'#063c44',emissive:'#00dcff',emissiveIntensity:.95,roughness:.16});
+const oCore=new T.Mesh(new T.CylinderGeometry(.024,.024,.020,14),odradekCoreMat);oCore.rotation.x=Math.PI/2;odradekHead.add(oCore);
+const oRing=new T.Mesh(new T.TorusGeometry(.032,.006,8,18),goggleBrassMat);odradekHead.add(oRing);
+// 4 articulated miniature brass Odradek scanner petals opening gently when approaching a postal seal!
+const odradekPetals=[];
+for(let p=0;p<4;p++){
+ const a=p*Math.PI/2+Math.PI/4;
+ const pPivot=new T.Group();pPivot.rotation.z=a;odradekHead.add(pPivot);
+ const blade=new T.Mesh(box,goggleBrassMat);blade.position.set(0,.058,0);blade.scale.set(.014,.052,.006);pPivot.add(blade);
+ const tipGlow=new T.Mesh(box,odradekCoreMat);tipGlow.position.set(0,.082,0);tipGlow.scale.set(.008,.012,.007);pPivot.add(tipGlow);
+ odradekPetals.push(pPivot);
+}
+// Miniature 3-cup brass anemometer spinning on top of the Odradek compass!
+const anemometer=new T.Group();anemometer.position.set(0,.052,0);odradekHead.add(anemometer);
+const aStem=new T.Mesh(cyl,goggleBrassMat);aStem.scale.set(.004,.045,.004);anemometer.add(aStem);
+for(let v=0;v<3;v++){
+ const a=v*tau/3;
+ const arm=new T.Mesh(cyl,goggleBrassMat);arm.position.set(Math.cos(a)*.022,.022,Math.sin(a)*.022);arm.rotation.set(0,-a,Math.PI/2);arm.scale.set(.003,.042,.003);anemometer.add(arm);
+ const cup=new T.Mesh(motorRound,goggleBrassMat);cup.position.set(Math.cos(a)*.044,.022,Math.sin(a)*.044);cup.scale.set(.010,.010,.010);anemometer.add(cup);
+}
+
 cord(bike,'#47483c',[[.35,1.186,-.634],[.155,1.134,-.792],[.109,.948,-.866],[.131,.751,-.797],[.145,.481,-.873]],.011);
 
-// Woven alpine striped wool bedroll with leather cinch straps & brass buckles
+// Woven alpine striped wool bedroll secured with ochre expedition ratchet straps & alloy tension buckles!
 const blanketTex=brushTexture(256,128,(g,w,h)=>{
  g.fillStyle='#c9b07e';g.fillRect(0,0,w,h);
  for(const [x,bw,hex] of [[24,18,'#9d4836'],[48,8,'#3a6362'],[186,8,'#3a6362'],[200,18,'#9d4836'],[118,20,'#e6d5ad']]){g.fillStyle=hex;g.fillRect(x,0,bw,h);}
@@ -3441,8 +3522,13 @@ const blanketTex=brushTexture(256,128,(g,w,h)=>{
 const rollPack=part(bike,new T.CylinderGeometry(.113,.113,.55,32),'#ffffff',0,1.066,.750,1,1,1);rollPack.rotation.z=Math.PI/2;
 rollPack.material=new T.MeshPhysicalMaterial({map:blanketTex,bumpMap:blanketTex,bumpScale:.0035,roughness:.90,sheen:.42,sheenColor:new T.Color('#f5e5c2')});
 for(const x of [-.176,.176]){
- const tie=part(bike,new T.TorusGeometry(.115,.014,6,24),'#694b34',x,1.066,.750,1,1,1);tie.rotation.y=Math.PI/2;
- const bkl=new T.Mesh(box,goggleBrassMat);bkl.position.set(x,1.168,.802);bkl.rotation.x=-.45;bkl.scale.set(.034,.024,.014);bike.add(bkl);
+ const tie=new T.Mesh(new T.TorusGeometry(.116,.014,6,24),dsStrapMat);tie.position.set(x,1.066,.750);tie.rotation.y=Math.PI/2;bike.add(tie);
+ const bkl=new T.Mesh(box,titaniumMat);bkl.position.set(x,1.170,.802);bkl.rotation.x=-.45;bkl.scale.set(.038,.028,.016);bike.add(bkl);
+}
+// Criss-crossing ochre expedition tension webbing over the bedroll
+for(const k of [-1,1]){
+ const web=cord(bike,'#d89b32',[[k*.175,1.162,.690],[0,1.184,.765],[-k*.175,1.158,.835]],.0085,10);
+ web.material=dsStrapMat;
 }
 for(const k of [-1,1]){
  const spiral=[];
@@ -3460,7 +3546,9 @@ function enamelFender(z,start,end){
   }
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(indices);geo.computeVertexNormals();
- const m=new T.Mesh(geo,new T.MeshPhysicalMaterial({color:'#386f6b',roughness:.28,metalness:.28,clearcoat:.86,clearcoatRoughness:.16,envMapIntensity:1.18,side:T.DoubleSide}));m.castShadow=true;bike.add(m);
+ const fMat=new T.MeshPhysicalMaterial({color:'#386f6b',roughness:.28,metalness:.28,clearcoat:.86,clearcoatRoughness:.16,envMapIntensity:1.18,side:T.DoubleSide});
+ motoWetMats.push(fMat);
+ const m=new T.Mesh(geo,fMat);m.castShadow=true;bike.add(m);
 }
 enamelFender(.88,-.23,Math.PI*.95);enamelFender(-.87,.38,Math.PI*.85);
 for(const side of [-1,1])cord(bike,'#94998b',[[side*.104,.442,.878],[side*.132,.594,1.143],[side*.12,.634,1.285]],.014);
@@ -3474,8 +3562,8 @@ const plateTex=brushTexture(256,128,(g,w,h)=>{
  g.fillText('风邮·07',w/2,h/2+3);
 });
 const plate=new T.Mesh(box,new T.MeshPhysicalMaterial({map:plateTex,roughness:.36,metalness:.14,clearcoat:.65,clearcoatRoughness:.22}));
-plate.position.set(0,.530,1.377);plate.scale.set(.214,.106,.014);plate.rotation.x=-.18;bike.add(plate);
-for(const x of [-.078,.078]){const stud=new T.Mesh(motorRound,goggleBrassMat);stud.position.set(x,.564,1.391);stud.scale.set(.011,.011,.009);bike.add(stud);}
+plate.position.set(0,.530,1.384);plate.scale.set(.214,.106,.014);plate.rotation.x=-.18;bike.add(plate);
+for(const x of [-.088,.088]){const stud=new T.Mesh(motorRound,goggleBrassMat);stud.position.set(x,.571,1.385);stud.scale.set(.009,.009,.008);bike.add(stud);}
 // Sculpted chrome bezel & ruby cat's-eye fender reflector right below the license plate!
 const reflRim=new T.Mesh(new T.TorusGeometry(.024,.005,8,16),new T.MeshStandardMaterial({color:'#dcdbd0',metalness:.88,roughness:.16}));
 reflRim.position.set(0,.435,1.368);reflRim.rotation.x=-.18;bike.add(reflRim);
@@ -3486,7 +3574,97 @@ const hbBell=new T.Mesh(new T.SphereGeometry(.026,14,10,0,tau,0,Math.PI*.56),gog
 hbBell.position.set(-.278,1.224,-.636);bike.add(hbBell);
 const hbBellBase=new T.Mesh(cyl,goggleBrassMat);hbBellBase.position.set(-.278,1.212,-.636);hbBellBase.scale.set(.024,.014,.024);bike.add(hbBellBase);
 
+// DRILLED VENTILATED STEEL BRAKE ROTORS + ANODIZED RED-ORANGE TWIN-PISTON CALIPERS (Front & Rear wheels!)
+const rotorTex=brushTexture(256,256,(g,w,h)=>{
+ g.clearRect(0,0,w,h);
+ // Outer machined steel braking surface
+ g.fillStyle='#c4c8c6';g.beginPath();g.arc(128,128,122,0,tau);g.fill();
+ // Radial brushed steel sheen
+ for(let i=0;i<36;i++){const a=i*tau/36;g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=2;g.beginPath();g.moveTo(128+Math.cos(a)*74,128+Math.sin(a)*74);g.lineTo(128+Math.cos(a)*120,128+Math.sin(a)*120);g.stroke();}
+ // Dark anodized inner spider carrier + brass floating bobbins
+ g.fillStyle='#3d4244';g.beginPath();g.arc(128,128,74,0,tau);g.fill();
+ g.globalCompositeOperation='destination-out';
+ g.beginPath();g.arc(128,128,44,0,tau);g.fill();
+ // Cross-drilled ventilation holes around rotor face!
+ for(let i=0;i<18;i++){
+  const a=i*tau/18;
+  for(const [r,da] of [[88,0],[101,.08],[113,.16]]){
+   g.beginPath();g.arc(128+Math.cos(a+da)*r,128+Math.sin(a+da)*r,4.2,0,tau);g.fill();
+  }
+ }
+ g.globalCompositeOperation='source-over';
+ for(let i=0;i<8;i++){const a=i*tau/8;g.fillStyle='#d4ab5a';g.beginPath();g.arc(128+Math.cos(a)*73,128+Math.sin(a)*73,5.5,0,tau);g.fill();}
+});
+const rotorMat=new T.MeshStandardMaterial({map:rotorTex,transparent:true,alphaTest:.4,metalness:.86,roughness:.24,side:T.DoubleSide});
+for(let wi=0;wi<2;wi++){
+ const rRad=wi===0?.192:.162;
+ const disc=new T.Mesh(new T.PlaneGeometry(rRad*2,rRad*2),rotorMat);
+ disc.position.set(.076,0,0);disc.rotation.y=Math.PI/2;wheels[wi].add(disc);
+ // Sculpted vermilion anodized twin-piston brake caliper gripping the rotor (unsprung on axle/fork!)
+ const wz=wi===0?-.87:.88;
+ const cal=new T.Mesh(box,caliperMat);
+ cal.position.set(.088,C.radius+(wi===0?.05:.11),wz+(wi===0?.145:-.095));
+ cal.rotation.x=wi===0?-.45:.55;cal.scale.set(.048,.092,.068);
+ bike.add(cal);forkSliders.push(cal);
+}
+
+// INVERTED FORK GAITER BOOTS (100% COAXIAL WITH STANCHION!), MACHINED TRIPLE CLAMPS, HYDRAULIC DAMPER, OIL-COOLER RADIATOR & SMOKED WINDSCREEN!
+const forkAngle=Math.atan2(.123,.352);
+for(const k of [-1,1]){
+ // 7 snug coaxial matte-black pleated rubber fork gaiter rings wrapping the exposed fork stanchion cleanly!
+ for(let b=0;b<7;b++){
+  const u=.12+b*.085,y=.718+u*.352,z=-.767+u*.123;
+  const bootRing=new T.Mesh(new T.TorusGeometry(.032,.011,8,16),material('#232626'));
+  bootRing.position.set(k*.132,y,z);bootRing.rotation.x=Math.PI/2+forkAngle;bike.add(bootRing);forkSliders.push(bootRing);
+ }
+ // Twin Death-Stranding-style auxiliary trail fog pods flanking the upper forks!
+ const podH=new T.Mesh(new T.CylinderGeometry(.042,.038,.082,14),gunmetalMat);
+ podH.position.set(k*.175,.985,-.775);podH.rotation.x=Math.PI/2;bike.add(podH);
+ const podLens=new T.Mesh(new T.CircleGeometry(.034,14),auxFogMat);
+ podLens.position.set(k*.175,.985,-.817);podLens.rotation.y=Math.PI;bike.add(podLens);
+ const podRing=new T.Mesh(new T.TorusGeometry(.038,.006,6,16),goggleBrassMat);
+ podRing.position.set(k*.175,.985,-.816);bike.add(podRing);
+}
+// Machined aluminum upper & lower triple clamps + compact hydraulic steering damper
+for(const [cy,cz] of [[1.155,-.618],[.965,-.685]]){
+ const clampB=new T.Mesh(box,titaniumMat);clampB.position.set(0,cy,cz);clampB.rotation.x=-.35;clampB.scale.set(.31,.028,.075);bike.add(clampB);
+}
+const damper=new T.Mesh(cyl,goggleBrassMat);damper.position.set(0,1.115,-.648);damper.rotation.z=Math.PI/2;damper.scale.set(.014,.21,.014);bike.add(damper);
+
+// Exposed front finned aluminum oil-cooler radiator with stone guard mesh & braided steel oil hoses!
+const radCore=new T.Mesh(box,gunmetalMat);radCore.position.set(0,.785,-.595);radCore.rotation.x=-.24;radCore.scale.set(.24,.16,.042);bike.add(radCore);
+const radFrame=new T.Mesh(box,titaniumMat);radFrame.position.set(0,.785,-.600);radFrame.rotation.x=-.24;radFrame.scale.set(.265,.185,.028);bike.add(radFrame);
+for(let f=-3;f<=3;f++){
+ const fin=new T.Mesh(box,titaniumMat);fin.position.set(0,.785+f*.021,-.617-f*.005);fin.rotation.x=-.24;fin.scale.set(.23,.007,.012);bike.add(fin);
+}
+for(const k of [-1,1]){
+ const hose=cord(bike,'#a2a8a4',[[k*.125,.75,-.58],[k*.155,.70,-.44],[k*.145,.64,-.22]],.010,10);
+ hose.material=titaniumMat;
+}
+
+// Smoked translucent aerodynamic mini windscreen / cowl fairing arching cleanly above the headlamp with machined gunmetal edge trim!
+{
+ const wsPts=[],wsIdx=[];
+ for(let j=0;j<=8;j++){
+  const v=j/8,y=1.18+v*.24,z=-.865+v*.175;
+  for(let i=0;i<=12;i++){
+   const u=(i/12-.5)*2,ang=u*.92,r=.172-.036*v;
+   wsPts.push(Math.sin(ang)*r,y,z-(Math.cos(ang)-1)*r*.65);
+   if(j&&i){const p=j*13+i;wsIdx.push(p-14,p-13,p,p-14,p,p-1);}
+  }
+ }
+ const wsGeo=new T.BufferGeometry();wsGeo.setAttribute('position',new T.Float32BufferAttribute(wsPts,3));wsGeo.setIndex(wsIdx);wsGeo.computeVertexNormals();
+ const wsMat=new T.MeshPhysicalMaterial({color:'#152428',roughness:.07,metalness:.18,transparent:true,opacity:.68,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1.6,side:T.DoubleSide});
+ motoWetMats.push(wsMat);
+ const wsMesh=new T.Mesh(wsGeo,wsMat);bike.add(wsMesh);
+ // Crisp perimeter trim edge along top & sides of the smoked windscreen
+ const rimTop=[];for(let i=0;i<=12;i++){const u=(i/12-.5)*2,ang=u*.92,r=.136;rimTop.push([Math.sin(ang)*r,1.42,-.690-(Math.cos(ang)-1)*r*.65]);}
+ cord(bike,'#2b3436',rimTop,.007,14).material=gunmetalMat;
+ for(const k of [-1,1])bar(bike,'#6e7573',[k*.125,1.165,-.665],[k*.135,1.265,-.795],.010).material=titaniumMat;
+}
+
 const chromeMat=new T.MeshStandardMaterial({color:'#dcdbd0',metalness:.88,roughness:.16});
+motoWetMats.push(chromeMat);
 const amberTurnMat=new T.MeshStandardMaterial({color:'#e89634',emissive:'#d4751c',emissiveIntensity:.35,roughness:.25,metalness:.15});
 for(const k of [-1,1]){
  const stalk=new T.Mesh(cyl,chromeMat);stalk.position.set(k*.34,1.30,-.64);stalk.rotation.z=-k*.28;stalk.scale.set(.009,.19,.009);bike.add(stalk);
@@ -3562,6 +3740,7 @@ const shellPaint=brushTexture(256,128,(g,w,h)=>{
  for(let i=0;i<650;i++){const x=hash(i*23+5)*w,y=hash(i*37+19)*h;g.fillStyle=i%5?'rgba(111,125,116,.12)':'rgba(186,147,96,.55)';g.fillRect(x,y,.65+1.5*hash(i),.85);}
 });
 petrolTank.material=new T.MeshPhysicalMaterial({color:bikePaint,map:shellPaint,roughness:.26,metalness:.26,clearcoat:.86,clearcoatRoughness:.15,envMapIntensity:1.18});
+motoWetMats.push(petrolTank.material);
 for(const k of [-1,1]){
  const sideBadge=part(bike,motorRound,'#d3b77e',k*.230,.939,-.378,.009,.043,.127);
  sideBadge.rotation.x=-.14;
@@ -3774,6 +3953,42 @@ function courierMotion(time,speed,roll){
  // Sweep live analog brass speedometer needle & gently swing the satchel charm bell with speed & banking!
  speedoNeedlePivot.rotation.y=2.15-clamp((speed-6)/44,0,1)*4.15;
  satchelBellPivot.rotation.set(.12*wind+.08*Math.sin(time*7.2),0,-roll*1.15+.14*Math.sin(time*5.8));
+
+ // Animate Death Stranding 5-segment rear spine telemetry bar (vivid Bridges electric-cyan cruise -> sequential cyan/amber overdrive -> crimson brake!)
+ const sprintN=clamp((speed-28)/18,0,1),brkN=state.brake||0;
+ for(let i=0;i<dsCells.length;i++){
+  const cellMat=dsCells[i],litLevel=clamp((speed-10)/34*5-i,0,1);
+  const pulse=.88+.18*Math.sin(time*(4.5+sprintN*7)-i*.9);
+  if(brkN>.2){
+   cellMat.color.set('#4a0804');cellMat.emissive.setRGB(1.0,.14,.04);cellMat.emissiveIntensity=(.65+brkN*.85)*pulse;
+  }else if(sprintN>.35){
+   const goldCell=i>=3?1:0; // Outer overdrive cells glow Bridges amber-gold while core cells pulse electric cyan!
+   cellMat.color.set(goldCell?'#4d2a04':'#043a44');
+   cellMat.emissive.setRGB(goldCell?1.0:.02,goldCell?.62:.84,goldCell?.04:1.0);
+   cellMat.emissiveIntensity=(.78+sprintN*.48)*pulse;
+  }else{
+   cellMat.color.set('#043640');cellMat.emissive.setRGB(.02,.82,1.0);
+   cellMat.emissiveIntensity=(.15+litLevel*.78+weather.night*.25)*pulse;
+  }
+ }
+ // Auxiliary trail fog pods glow warmly at dusk, rain & moonlit night!
+ auxFogMat.emissiveIntensity=.18+weather.dusk*.95+weather.rain*1.35+weather.night*1.95;
+
+ // Odradek-inspired folding brass Alpine Wind-Sensor & Postal Compass!
+ // Anemometer spins with speed; head pivots to point toward the next road envelope seal & petals flare as you close in!
+ anemometer.rotation.y+=.06+speed*.014;
+ const distToSeal=Math.max(0,(state.next||95)-state.distance);
+ const sealProx=1.-T.MathUtils.smoothstep(distToSeal,4,48);
+ const targetLane=(typeof sealLane==='function'?sealLane():0)-state.lane;
+ const aimYaw=clamp(Math.atan2(targetLane,Math.max(6,distToSeal)),-.85,.85);
+ odradekHead.rotation.set(-.12+.22*sealProx,-aimYaw,0);
+ odradekArm.rotation.z=-roll*.18+.03*Math.sin(time*3.2);
+ const petalFlare=.12+sealProx*.45+.06*Math.sin(time*8*sealProx+time*2);
+ for(const pPivot of odradekPetals)pPivot.children[0].position.y=.048+petalFlare*.024;
+ // Rich saturated Bridges cyan cruising -> luminous amber-gold beacon near a postal seal (never blows out to white!)
+ odradekCoreMat.color.set(sealProx>.45?'#4c2804':'#053842');
+ odradekCoreMat.emissive.setRGB(.04+sealProx*.96,.82-sealProx*.20,1.0-sealProx*.94);
+ odradekCoreMat.emissiveIntensity=.68+sealProx*.55+weather.night*.28;
 }
 
 // Weather and atmosphere. All lighting samples read one interpolated clock.
@@ -3826,6 +4041,12 @@ mountainU.mSunDir.value.copy(weather.dir);mountainU.mSunCol.value.copy(weather.l
 mountainU.mSkyCol.value.copy(weather.sky);mountainU.mHorizon.value.copy(weather.horizon);
 mountainU.mDusk.value=weather.dusk;mountainU.mNight.value=weather.night;mountainU.mRain.value=weather.rain;
 cape.material.roughness=.9-.15*weather.wet;cape.material.color.setScalar(1.-.15*weather.wet);
+// Death Stranding Timefall-style dynamic rainwater gloss & specular sheen across motorcycle alloy, paint & cargo!
+for(const m of motoWetMats){
+ if(m.userData.baseR===undefined)m.userData.baseR=m.roughness;
+ m.roughness=Math.max(.06,m.userData.baseR*(1.-.52*weather.wet));
+ if(m.clearcoat!==undefined)m.clearcoatRoughness=Math.max(.04,.16*(1.-.68*weather.wet));
+}
 
 courierFill.position.set(bike.position.x+8,7,14);courierFill.target.position.copy(bike.position);
 const glow=clamp((.62-weather.dir.y)*2.4+weather.night+weather.rain*.45,0,1);weather.glow=glow;
