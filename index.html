@@ -1547,6 +1547,82 @@ ch3PylonMat.onBeforeCompile=s=>{
 const ch3HoloPylons=new T.InstancedMesh(ch3PylonGeo,ch3PylonMat,10);
 ch3HoloPylons.frustumCulled=false;ch3HoloPylons.castShadow=ch3HoloPylons.receiveShadow=true;strip.add(ch3HoloPylons);
 
+// === SIGNATURE THREE-WORLD ROADSIDE & SKY WONDERS ===
+// 1) Ch1 Windmill Valley: Storybook Painted Hot-Air Balloon Fleet drifting lazily over the sunlit Alpine valley!
+const ch1Balloons=new T.Group();scene.add(ch1Balloons);
+{
+ const bSpecs=[[-48,46,-175,1.15,'#d9583e','#f6ebd0','#3d7a80'],[56,58,-225,.95,'#3c7e8c','#f4e8c4','#e4a842']];
+ for(const [bx,by,bz,sc,cA,cB,cC] of bSpecs){
+  const bg=new T.Group();bg.position.set(bx,by,bz);bg.scale.setScalar(sc);
+  const bTex=brushTexture(256,128,(g,w,h)=>{
+   for(let i=0;i<16;i++){g.fillStyle=i%2?cA:cB;g.fillRect(i*16,0,16,h);}
+   g.fillStyle=cC;g.fillRect(0,h*.44,w,h*.14);
+   g.fillStyle='#f9f1dc';g.fillRect(0,h*.42,w,3);g.fillRect(0,h*.58,w,3);
+  });
+  const env=new T.Mesh(new T.SphereGeometry(5.6,22,16),new T.MeshStandardMaterial({map:bTex,roughness:.84}));
+  env.scale.set(1,1.22,1);bg.add(env);
+  const skirt=new T.Mesh(new T.CylinderGeometry(2.3,1.3,2.2,16),material(cC));skirt.position.y=-6.4;bg.add(skirt);
+  const burner=new T.Mesh(new T.SphereGeometry(.62,10,8),new T.MeshBasicMaterial({color:'#ffbe5c'}));burner.position.y=-7.6;bg.add(burner);
+  const basket=new T.Mesh(box,material('#8b623c'));basket.position.y=-9.5;basket.scale.set(2.1,1.6,2.1);bg.add(basket);
+  for(const sx of [-.85,.85])for(const sz of [-.85,.85]){
+   const rope=new T.Mesh(cyl,material('#5a4634'));rope.position.set(sx,-8.1,sz);rope.scale.set(.06,2.6,.06);bg.add(rope);
+  }
+  bg.userData={baseX:bx,baseY:by,baseZ:bz,baseSc:sc,phase:bx*.07};
+  ch1Balloons.add(bg);
+ }
+}
+
+// 2) Ch2 Cloud-Mist Pass (Ghost of Tsushima): Roadside Vermilion Shrine Torii Gateways with Shimenawa & White Paper Shide!
+const ch2WayToriiGeo=mergeSimple([
+ [cyl,-1.05,1.55,0,.13,3.10,.13,'#b83224'],[cyl,1.05,1.55,0,.13,3.10,.13,'#b83224'],
+ [cyl,-1.05,.18,0,.19,.36,.19,'#2c2d30'],[cyl,1.05,.18,0,.19,.36,.19,'#2c2d30'],
+ [box,0,2.52,0,2.62,.16,.14,'#b83224'],[box,0,3.04,0,3.12,.18,.22,'#c83a28'],
+ [box,0,3.18,0,3.34,.14,.28,'#26292e'],[box,0,2.78,0,.28,.44,.16,'#1f2226'],
+ [box,0,2.78,0,.16,.28,.19,'#d9ac4c'],[box,0,2.38,0,2.05,.09,.09,'#c8a96e'],
+ [box,-.52,2.22,0,.11,.24,.03,'#f6f1e4'],[box,0,2.18,0,.11,.26,.03,'#f6f1e4'],[box,.52,2.22,0,.11,.24,.03,'#f6f1e4']
+]);
+const ch2WayToriiMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.06});
+const ch2WayTorii=new T.InstancedMesh(ch2WayToriiGeo,ch2WayToriiMat,10);
+ch2WayTorii.frustumCulled=false;ch2WayTorii.castShadow=ch2WayTorii.receiveShadow=true;strip.add(ch2WayTorii);
+
+// 2B) Ch2 Floating Warm Golden Wish Sky-Lanterns ascending gently across the crimson dusk sky!
+const ch2LanternSkyGeo=new T.CylinderGeometry(.24,.17,.48,8);
+const ch2LanternSkyMat=new T.MeshBasicMaterial({color:'#ffba52',transparent:true,opacity:.88});
+const ch2SkyLanterns=new T.InstancedMesh(ch2LanternSkyGeo,ch2LanternSkyMat,28);
+ch2SkyLanterns.frustumCulled=false;ch2SkyLanterns.visible=false;scene.add(ch2SkyLanterns);
+
+// 3) Ch3 Bridges Bay (Death Stranding): Glowing Golden Chiral Crystal Clusters sprouting beside basalt shoulders + Distant Ethereal BT Sky Strands!
+const ch3CrystalGeo=mergeSimple([
+ [new T.ConeGeometry(.14,1.05,5),0,.52,0,1,1,1,'#ffbe38'],
+ [new T.ConeGeometry(.11,.82,5),.16,.38,.08,.95,1,.95,'#ffd45e'],
+ [new T.ConeGeometry(.10,.74,5),-.15,.34,-.06,.95,1,.95,'#f0a424'],
+ [new T.ConeGeometry(.09,.56,5),.04,.26,-.16,.9,1,.9,'#ffcb4a'],
+ [new T.ConeGeometry(.08,.48,5),-.08,.22,.15,.9,1,.9,'#e89c1e']
+]);
+const ch3CrystalMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.72,roughness:.20,emissive:'#ffaa1c',emissiveIntensity:1.15});
+const ch3ChiralCrystals=new T.InstancedMesh(ch3CrystalGeo,ch3CrystalMat,16);
+ch3ChiralCrystals.frustumCulled=false;ch3ChiralCrystals.castShadow=true;strip.add(ch3ChiralCrystals);
+
+// Ethereal vertical Death Stranding sky strands hanging faintly in the distant Icelandic mist!
+const ch3StrandMat=new T.ShaderMaterial({
+ uniforms:{uAlpha:{value:0},uTime:grassClock},
+ transparent:true,depthWrite:false,side:T.DoubleSide,
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 vUv;uniform float uAlpha,uTime;
+ void main(){
+  float xC=1.-smoothstep(.0,.5,abs(vUv.x-.5));
+  float sway=sin(vUv.y*12.-uTime*.9)*.18;
+  float yFade=smoothstep(0.,.22,vUv.y)*smoothstep(1.,.65,vUv.y);
+  float a=pow(max(1e-4,xC),2.2)*yFade*(.65+.35*sway)*uAlpha;
+  if(a<.004)discard;
+  gl_FragColor=vec4(.06,.09,.12,a);
+ }`
+});
+const ch3Strands=new T.Group();ch3Strands.visible=false;land.add(ch3Strands);
+for(const [sx,sy,sz,w,h] of [[-128,44,-265,2.2,92],[-64,50,-295,1.8,108],[18,48,-315,2.4,116],[88,42,-278,1.9,96],[152,46,-290,2.1,104],[-16,54,-250,1.5,82]]){
+ const sm=new T.Mesh(new T.PlaneGeometry(w,h),ch3StrandMat);sm.position.set(sx,sy,sz);ch3Strands.add(sm);
+}
+
 // Hand-painted 5-pointed Japanese Autumn Maple Leaf cutout (Ch2) & delicate Golden Chiral Dust Motes (Ch3)!
 const mapleLeafTex=brushTexture(64,64,(g,w,h)=>{
  g.clearRect(0,0,w,h);g.translate(w/2,h/2+4);g.fillStyle='#ffffff';
@@ -1675,6 +1751,31 @@ function stockFieldBoundary(chunk){
  mileStones.count=mCnt;mileStones.instanceMatrix.needsUpdate=true;
  ch2StoneLanterns.count=lCnt;ch2StoneLanterns.instanceMatrix.needsUpdate=true;
  ch3HoloPylons.count=pCnt;ch3HoloPylons.instanceMatrix.needsUpdate=true;
+
+ // Stock Ch2 roadside Vermilion Torii gateways (|offset| = 6.45 m) & Ch3 Golden Chiral Crystal clusters (|offset| = 5.4..7.6 m)!
+ let tCnt=0,cCnt=0;
+ const tBase=Math.floor((origin-20)/48)*48;
+ for(let s=tBase;s<origin+250&&tCnt<10;s+=48){
+  const chS=mod(s,2160);
+  if(chS<590||chS>=1310)continue;
+  if(Math.abs(mod(s-169+246,492)-246)<18)continue;
+  if(Math.abs(mod(s-63+133,266)-133)<15)continue;
+  const side=Math.floor(s/48)%2===0?1:-1,tx=center(s)+side*6.65,ty=surface(tx,s);
+  put(ch2WayTorii,tCnt++,tx,ty-.06,origin-s,1.02,1.02,1.02,0,-Math.atan(slope(s))+side*.38,0);
+ }
+ ch2WayTorii.count=tCnt;ch2WayTorii.instanceMatrix.needsUpdate=true;
+
+ const cBase=Math.floor((origin-20)/34)*34;
+ for(let s=cBase;s<origin+250&&cCnt<16;s+=34){
+  const chS=mod(s,2160);
+  if(chS<1290||chS>=2110)continue;
+  if(Math.abs(mod(s-169+246,492)-246)<16)continue;
+  if(Math.abs(mod(s-63+133,266)-133)<13)continue;
+  const n=s*67+13,side=hash(n)>.5?1:-1,off=5.35+hash(n+5)*2.45;
+  const cx=center(s)+side*off,cy=surface(cx,s),sc=.72+hash(n+11)*.58;
+  put(ch3ChiralCrystals,cCnt++,cx,cy-.05,origin-s,sc,sc,sc,.08*Math.sin(n),hash(n+19)*tau,.08*Math.cos(n));
+ }
+ ch3ChiralCrystals.count=cCnt;ch3ChiralCrystals.instanceMatrix.needsUpdate=true;
 
  // Stock vivid roadside Alpine wildflower clusters along the near grass verges (world-station locked color -> zero chunk-shift flicker!)
  let wfCnt=0;
@@ -2003,18 +2104,29 @@ const signEnamelTex=brushTexture(256,96,(g,w,h)=>{
 signEnamelTex.anisotropy=R.capabilities.getMaxAnisotropy();
 signPlanks.material=new T.MeshPhysicalMaterial({map:signEnamelTex,roughness:.38,metalness:.10,clearcoat:.55,clearcoatRoughness:.24});
 const buildingRain={value:0};
-for(const [mat,porosity] of [[stationOak,.23],[stationLime,.13],[tiledRoof,.17]]){
+for(const [mat,porosity,role] of [[stationOak,.23,0],[stationLime,.13,1],[tiledRoof,.17,2]]){
  mat.onBeforeCompile=shader=>{
-  shader.uniforms.buildingRain=buildingRain;
+  shader.uniforms.buildingRain=buildingRain;shader.uniforms.chapterMix=mountainU.mChapter;
   shader.vertexShader='varying float facadeY;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n facadeY=position.y;');
-  shader.fragmentShader='uniform float buildingRain;varying float facadeY;\n'+shader.fragmentShader
+  shader.fragmentShader='uniform float buildingRain;uniform vec3 chapterMix;varying float facadeY;\n'+shader.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
+    // Three-World Dynamic Depot Architecture Skinning (Ch1 Alpine -> Ch2 Oriental Vermilion & Slate -> Ch3 Bridges Brutalist Concrete & Titanium!)
+    if(chapterMix.y>.005){
+     float bL=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+     vec3 ch2C=${role===0?'vec3(.62,.19,.14)*(.75+bL*.9)':role===1?'vec3(.92,.88,.80)*(.70+bL*.5)':'vec3(.22,.27,.31)*(.70+bL*1.1)'};
+     diffuseColor.rgb=mix(diffuseColor.rgb,ch2C,chapterMix.y*.88);
+    }
+    if(chapterMix.z>.005){
+     float bL=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+     vec3 ch3C=${role===0?'vec3(.28,.34,.38)*(.75+bL*1.1)':role===1?'vec3(.44,.49,.52)*(.68+bL*.8)':'vec3(.20,.24,.28)*(.72+bL*1.1)'};
+     diffuseColor.rgb=mix(diffuseColor.rgb,ch3C,chapterMix.z*.92);
+    }
     float footingDamp=(1.-smoothstep(.35,1.25,facadeY))*.095;
     diffuseColor.rgb*=1.-footingDamp-buildingRain*${porosity};
    `)
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,max(.26,roughnessFactor*.50),buildingRain);');
  };
- mat.customProgramCacheKey=()=>String(porosity);
+ mat.customProgramCacheKey=()=>'depot-3world-'+role+'-'+porosity;
 }
 const millRoof=mill.children.find(m=>m.geometry?.type==='ConeGeometry');if(millRoof)millRoof.material=tiledRoof;
 const millBody=mill.children.find(m=>m.geometry?.type==='CylinderGeometry');if(millBody)millBody.material=stationLime;
@@ -2061,13 +2173,24 @@ for(const [i,house] of villageHouses.entries()){
 }
 const stoneWall=new T.MeshStandardMaterial({color:'#ffecd1',map:bridgeAlbedo,normalMap:stoneNormal,normalScale:new T.Vector2(.88,.88),roughnessMap:stoneRough,roughness:1});
 stoneWall.onBeforeCompile=shader=>{
+ shader.uniforms.chapterMix=mountainU.mChapter;
  shader.vertexShader='varying vec3 ashlarPos;varying vec3 ashlarN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n ashlarPos=position;ashlarN=normal;');
- shader.fragmentShader='varying vec3 ashlarPos;varying vec3 ashlarN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ shader.fragmentShader='uniform vec3 chapterMix;varying vec3 ashlarPos;varying vec3 ashlarN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float outward=abs(ashlarN.z);float moisture=1.-smoothstep(-.2,2.2,ashlarPos.y);
  float mossPatch=moisture*smoothstep(.15,.85,sin(ashlarPos.x*1.4+ashlarPos.y*2.3)*.5+.5);
  diffuseColor.rgb*=mix(vec3(.84,.89,.91),vec3(1.58,1.44,1.30),outward)*(1.-.15*moisture);
- diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.68,.88,.62),mossPatch*.38);`);
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.68,.88,.62),mossPatch*.38);
+ if(chapterMix.y>.005){
+  float sL=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.44,.42)*(.55+sL*1.15),chapterMix.y*.78);
+ }
+ if(chapterMix.z>.005){
+  float sL=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+  float panel=1.-smoothstep(.02,.08,abs(fract(ashlarPos.y*.5)-.5));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.39,.43)*(.62+sL*.95)*(1.-.18*panel),chapterMix.z*.92);
+ }`);
 };
+stoneWall.customProgramCacheKey=()=>'bridge-ashlar-3world';
 function viaduct(){
  const g=new T.Group(), profile=new T.Shape(),deck=7.2;
  profile.moveTo(-18,-3);profile.lineTo(-18,deck);profile.lineTo(18,deck);profile.lineTo(18,-3);
@@ -2129,10 +2252,14 @@ function viaduct(){
  vault.setAttribute('uv',new T.Float32BufferAttribute(archUv,2));vault.setAttribute('color',new T.Float32BufferAttribute(archColor,3));vault.computeVertexNormals();
  const vaultStone=new T.MeshStandardMaterial({map:bridgeAlbedo,color:'#eee1ca',normalMap:stoneNormal,normalScale:new T.Vector2(.27,.27),roughnessMap:stoneRough,roughness:.94,vertexColors:true,side:T.DoubleSide});
  vaultStone.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   // Cut faces expose pale limestone. Leave the shaded vault legible against the bright meadow.
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.50,.37),.39);`);
+  shader.uniforms.chapterMix=mountainU.mChapter;
+  shader.fragmentShader='uniform vec3 chapterMix;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   // Cut faces expose pale limestone in Ch1 -> weathered dark slate in Ch2 -> Bridges industrial concrete in Ch3!
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.50,.37),.39);
+   if(chapterMix.y>.005)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.39,.38),chapterMix.y*.72);
+   if(chapterMix.z>.005)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.35,.39),chapterMix.z*.88);`);
  };
+ vaultStone.customProgramCacheKey=()=>'bridge-vault-3world';
  const vaultMesh=new T.Mesh(vault,vaultStone);vaultMesh.castShadow=vaultMesh.receiveShadow=true;g.add(vaultMesh);
  // Flush-mounted carved stone & gilded brass postal crest medallion on the central arch keystone (stays strictly inside keystone footprint!)
  const keyPlate=part(g,new T.CylinderGeometry(.56,.60,.12,16),'#c8a256',0,6.68,2.39,1,1,1);keyPlate.rotation.x=Math.PI/2;
@@ -2166,14 +2293,24 @@ function viaduct(){
  // Raised approaches blend softly into the valley meadow with 2048px turf relief & mossy toe stones (preserving rainFoot() height bounds).
  const bankMat=new T.MeshStandardMaterial({map:turfTex,vertexColors:true,roughness:.96,metalness:0,envMapIntensity:.16,side:T.DoubleSide});
  bankMat.onBeforeCompile=shader=>{
+  shader.uniforms.chapterMix=mountainU.mChapter;
   shader.vertexShader='varying vec3 bankP;varying vec3 bankN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n bankP=position;bankN=normal;');
-  shader.fragmentShader='varying vec3 bankP;varying vec3 bankN;\n'+shader.fragmentShader
+  shader.fragmentShader='uniform vec3 chapterMix;varying vec3 bankP;varying vec3 bankN;\n'+shader.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
     float stroke=sin(bankP.x*.52+bankP.z*.38+sin(bankP.z*.61)*1.4)*sin(bankP.z*.44-bankP.x*.28);
     float turf=sin(bankP.x*2.4+bankP.z*2.1)*cos(bankP.x*1.8-bankP.z*2.7);
     float steep=1.-smoothstep(.45,.86,abs(bankN.y));
     diffuseColor.rgb*=.90+.14*stroke+.08*turf;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.47,.25)*(.88+.16*turf),steep*.36);`)
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.47,.25)*(.88+.16*turf),steep*.36);
+    if(chapterMix.y>.005){
+     float bLum=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.64,.28)*bLum*1.18,chapterMix.y*.88);
+    }
+    if(chapterMix.z>.005){
+     float bLum=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+     vec3 bIce=mix(vec3(.24,.30,.20),vec3(.16,.19,.22),steep*.85)*(.65+bLum*1.1);
+     diffuseColor.rgb=mix(diffuseColor.rgb,bIce,chapterMix.z*.92);
+    }`)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     float th=(sin(bankP.x*3.6+bankP.z*3.1)*cos(bankP.z*2.9-bankP.x*2.2))*.016;
     vec3 bvx=dFdx(-vViewPosition),bvy=dFdy(-vViewPosition);
@@ -2182,7 +2319,7 @@ function viaduct(){
     vec3 bN=normal-sign(bdet)*(bbx*dFdx(th)+bby*dFdy(th))/max(abs(bdet),1e-7);
     normal=normalize(mix(normal,bN,1.-smoothstep(14.,55.,length(vViewPosition))));`);
  };
- bankMat.customProgramCacheKey=()=>'bridge-bank-turf';
+ bankMat.customProgramCacheKey=()=>'bridge-bank-turf-3world';
  for(const side of [-1,1]){
   const xyz=[],rgb=[],uv=[],faces=[],soil=col('#587d3c'),grass=col('#89a857'),pigment=col(0);
   for(let i=0;i<=16;i++)for(let j=0;j<=14;j++){
@@ -4769,10 +4906,10 @@ const [noonClouds,sunsetClouds]=await Promise.all(['UklGRu5oAQBXRUJQVlA4IOJoAQCQ
  const tex=await new T.TextureLoader().loadAsync('data:image/webp;base64,'+bytes);
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.MirroredRepeatWrapping;return tex;
 }));
-const skyUniforms={skyNoon:U(noonClouds),skyAmber:U(sunsetClouds),windClock:grassClock,rainCover:U(0),topC:U(weather.sky),lowC:U(weather.horizon),sunC:U(weather.light),lightDir:U(weather.dir),night:U(0),dusk:U(0)};
+const skyUniforms={skyNoon:U(noonClouds),skyAmber:U(sunsetClouds),windClock:grassClock,rainCover:U(0),topC:U(weather.sky),lowC:U(weather.horizon),sunC:U(weather.light),lightDir:U(weather.dir),night:U(0),dusk:U(0),chMix:mountainU.mChapter};
 if(lakeWaterMat){Object.assign(lakeWaterMat.uniforms,{skyTop:skyUniforms.topC,skyLow:skyUniforms.lowC,sunDir:skyUniforms.lightDir,sunCol:skyUniforms.sunC,night:skyUniforms.night,dusk:skyUniforms.dusk,rain:skyUniforms.rainCover});}
 if(aqWaterfallMat){Object.assign(aqWaterfallMat.uniforms,{skyLow:skyUniforms.lowC,sunCol:skyUniforms.sunC,night:skyUniforms.night,rain:skyUniforms.rainCover});}
-const sky=new T.Mesh(new T.SphereGeometry(860,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniforms,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform vec3 topC,lowC,sunC,lightDir;uniform float night,dusk,windClock,rainCover;uniform sampler2D skyNoon,skyAmber;
+const sky=new T.Mesh(new T.SphereGeometry(860,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniforms,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform vec3 topC,lowC,sunC,lightDir,chMix;uniform float night,dusk,windClock,rainCover;uniform sampler2D skyNoon,skyAmber;
 float ch(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ch(i),ch(i+vec2(1.,0.)),f.x),mix(ch(i+vec2(0.,1.)),ch(i+vec2(1.,1.)),f.x),f.y);}
 // Crisp high-contrast fBm centered cleanly at 0.50 so deep sky windows open dramatically between sculpted cloud towers!
@@ -4855,6 +4992,31 @@ void main(){
   float d0=smoothstep(.44,.76,cBillow(cUv*1.65));
   vec3 nightCloud=vec3(.18,.28,.46);
   c=mix(c,nightCloud,d0*smoothstep(.02,.18,elevation)*(1.-smoothstep(.45,.82,elevation))*night*.22);
+ }
+ // Chapter 2 (Ghost of Tsushima): warm crimson-amber low horizon sunset sash intensifying dramatic golden-hour contrast!
+ if(chMix.y>.02&&dusk>.15){
+  float sash=exp(-pow(max(0.,elevation-.06)*5.5,2.))*smoothstep(.85,-.35,abs(bearing));
+  c+=vec3(.36,.13,.04)*sash*chMix.y*dusk*(1.-rainCover*.85);
+ }
+ // Chapter 3 (Death Stranding Iceland): iconic Inverted Rainbow arcing above the low cloud ceiling + ethereal Subarctic Aurora curtain!
+ if(chMix.z>.02&&abs(bearing)<1.35&&elevation>.04){
+  // 1. Inverted Rainbow (upside-down smile arc centered high above the distant peaks!)
+  vec2 rbDelta=vec2((bearing+.12)*1.08,elevation-.58);
+  float rbDist=length(rbDelta);
+  float rbBand=(rbDist-.28)/.055; // 0..1 across spectral width
+  if(rbDelta.y<0. && rbBand>0. && rbBand<1.){
+   float rbArch=smoothstep(0.,.18,rbBand)*smoothstep(1.,.82,rbBand)*smoothstep(.02,.16,-rbDelta.y)*smoothstep(.58,.12,abs(bearing+.12));
+   vec3 spec=0.5+0.5*cos(6.28318*(rbBand*.82+vec3(0.0,0.33,0.67)));
+   float rbVis=rbArch*chMix.z*(.30+.22*rainCover)*(1.-night*.72);
+   c=mix(c,c+spec*.48,clamp(rbVis,0.,.42));
+  }
+  // 2. Delicate Subarctic Emerald-Cyan Aurora Curtain shimmering gently in the upper Icelandic sky!
+  float aurY=smoothstep(.14,.32,elevation)*(1.-smoothstep(.48,.78,elevation));
+  float waveA=sin(bearing*4.6+windClock*.14+sin(bearing*2.1-windClock*.09)*1.6);
+  float waveB=sin(bearing*9.2-windClock*.22+elevation*7.5);
+  float curtain=pow(max(1e-4,.5+.5*waveA),2.6)*(.62+.38*waveB)*aurY;
+  vec3 aurCol=mix(vec3(.10,.96,.74),vec3(.42,.50,1.0),smoothstep(.20,.56,elevation));
+  c+=aurCol*curtain*chMix.z*(.22+.62*night)*(1.-rainCover*.32);
  }
  gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
@@ -5096,6 +5258,43 @@ const chimneySmoke=new T.Mesh(smokeGeo,new T.ShaderMaterial({uniforms:smokeU,tra
 chimneySmoke.frustumCulled=false;chimneySmoke.raycast=()=>{};fxGroup.add(chimneySmoke);
 // Soaring alpine valley birds gliding in gentle thermal circles high across the mountain sky.
 const birdGeo=new T.BufferGeometry();
+// Ghost-of-Tsushima Inspired "Guiding Wind" Flowing Air Ribbons (Ch1 soft meadow breeze -> Ch2 vivid golden-white Tsushima Guiding Wind -> Ch3 chilly Icelandic cyan wind!)
+const windCount=14,windPlane=new T.PlaneGeometry(1,1,22,1);
+const windInst=new T.InstancedBufferGeometry().copy(windPlane);
+windInst.setAttribute('seeds',new T.InstancedBufferAttribute(Float32Array.from({length:windCount*4},(_,i)=>hash(i*97+5113)),4));
+windInst.instanceCount=windCount;
+const guidingWindU={t:U(0),travel:U(0),speed:U(26),bikeX:U(0),chMix:mountainU.mChapter,night:skyUniforms.night};
+const guidingWind=new T.Mesh(windInst,new T.ShaderMaterial({
+ uniforms:guidingWindU,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+ vertexShader:`attribute vec4 seeds;uniform float t,travel,speed,bikeX;varying vec2 vUv;varying float vFade;
+ void main(){
+  vUv=uv;
+  float life=fract(t*(.22+.14*seeds.x)+seeds.w);
+  float u=uv.x;
+  float len=6.5+seeds.y*7.5;
+  float z0=-4.5-seeds.z*34.-life*18.;
+  float z=z0-(u-.5)*len;
+  float side=(seeds.x>.5?1.:-1.)*(2.2+seeds.y*9.5);
+  float swirl=sin(u*6.283+t*3.2+seeds.w*12.)*(.45+.55*seeds.y);
+  float x=bikeX+side+swirl+life*4.5*(seeds.x-.5);
+  float y=.85+seeds.z*3.4+.38*cos(u*5.2-t*2.8+seeds.w*9.);
+  float ribW=(.076+.046*seeds.y)*sin(u*3.14159);
+  vec3 pos=vec3(x,y+position.y*ribW,z);
+  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+  vFade=sin(life*3.14159)*smoothstep(0.,.20,u)*smoothstep(1.,.80,u);
+ }`,
+ fragmentShader:`varying vec2 vUv;varying float vFade;uniform vec3 chMix;uniform float night;
+ void main(){
+  float core=1.-smoothstep(.0,.5,abs(vUv.y-.5));
+  vec3 wCol=mix(vec3(.92,.97,1.0),vec3(1.0,.92,.68),chMix.y);
+  wCol=mix(wCol,vec3(.66,.94,1.0),chMix.z);
+  float power=.18*chMix.x+.58*chMix.y+.34*chMix.z;
+  float a=core*vFade*power*(1.-night*.45);
+  if(a<.004)discard;
+  gl_FragColor=vec4(wCol,a);
+ }`
+}));
+guidingWind.frustumCulled=false;guidingWind.raycast=()=>{};fxGroup.add(guidingWind);
 birdGeo.setAttribute('position',new T.Float32BufferAttribute([
  0,0,.22,  0,0,-.28,  -.95,.05,-.06,
  0,0,.22,  .95,.05,-.06,  0,0,-.28
@@ -5362,6 +5561,7 @@ function rainFrame(){
  birdU.t.value=state.time;const bVis=(1.-weather.rain*.9)*(1.-weather.night*.92);
  birdU.vis.value=bVis;valleyBirds.visible=bVis>.05;
  birdU.tint.value.setHex(0x2d3e4a).lerp(birdDuskCol,weather.dusk*.6);
+ guidingWindU.t.value=state.time;guidingWindU.travel.value=state.distance;guidingWindU.speed.value=state.speed;guidingWindU.bikeX.value=bike.position.x;
  dropU.time.value=state.time;dropU.speed.value=state.speed;dropU.rain.value=weather.rain;
  bloomExtractU.threshold.value=mix(.94,.76,Math.max(weather.dusk,weather.night));
  lensU.bloomStrength.value=.20+.14*weather.dusk+.06*weather.rain+.24*weather.night;
@@ -5558,8 +5758,8 @@ function captureValleyLight(){
 }
 const valleyLight=captureValleyLight();
 const lensU={dayDepth:U(valleyLight.targets[0].depthTexture),lateDepth:U(valleyLight.targets[1].depthTexture),dayLightMatrix:U(valleyLight.projections[0]),lateLightMatrix:U(valleyLight.projections[1]),landOffset:U(castleEstate.position),depthRange:U(new T.Vector2(cam.near,cam.far)),unproject:shared.invP,projMat:U(cam.projectionMatrix),eyeWorld:shared.worldM,lightingTime:grassClock,sunDirection:shared.dir,horizon:shared.skyC,chapterMix:mountainU.mChapter,
- duskLevel:skyUniforms.dusk,nightLevel:skyUniforms.night,stormLevel:skyUniforms.rainCover,base:U(sceneRT.texture),cloud:U(cloudRT.texture),depthTex:U(sceneRT.depthTexture),bloomTex:U(bloomRTa.texture),bloomTightTex:U(bloomRTc.texture),shaftTex:U(shaftRT.texture),dropTex:U(dropRT.texture),bloomStrength:U(.17),shaftColor:U(new T.Color('#ffb56b')),bikePos:U(new T.Vector3()),basePixel:U(new T.Vector2(1/1280,1/720)),anchor:U(new T.Vector2(.5,.5)),aspect:U(1),curve:U(0),pixel:U(new T.Vector2())};
-const resolve=new T.ShaderMaterial({uniforms:lensU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D base,cloud,depthTex,bloomTex,bloomTightTex,shaftTex,dropTex;uniform vec2 anchor,pixel,basePixel;uniform float aspect,curve,bloomStrength;
+ duskLevel:skyUniforms.dusk,nightLevel:skyUniforms.night,stormLevel:skyUniforms.rainCover,base:U(sceneRT.texture),cloud:U(cloudRT.texture),depthTex:U(sceneRT.depthTexture),bloomTex:U(bloomRTa.texture),bloomTightTex:U(bloomRTc.texture),shaftTex:U(shaftRT.texture),dropTex:U(dropRT.texture),bloomStrength:U(.17),shaftColor:U(new T.Color('#ffb56b')),sunUv:shaftU.sunUv,flarePow:U(0),bikePos:U(new T.Vector3()),basePixel:U(new T.Vector2(1/1280,1/720)),anchor:U(new T.Vector2(.5,.5)),aspect:U(1),curve:U(0),pixel:U(new T.Vector2())};
+const resolve=new T.ShaderMaterial({uniforms:lensU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D base,cloud,depthTex,bloomTex,bloomTightTex,shaftTex,dropTex;uniform vec2 anchor,pixel,basePixel,sunUv;uniform float aspect,curve,bloomStrength,flarePow;
 uniform vec2 depthRange;uniform mat4 unproject,projMat,eyeWorld;uniform vec3 sunDirection,horizon,shaftColor,chapterMix;
 uniform float lightingTime,duskLevel,nightLevel,stormLevel;
 // Linear camera depth preserves distant ridges where hardware depth values nearly coincide.
@@ -5706,6 +5906,24 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
  vec2 so=basePixel*3.5;
  float shaft=(texture2D(shaftTex,sampleUv+vec2(-so.x,-so.y)).r+texture2D(shaftTex,sampleUv+vec2(so.x,-so.y)).r+texture2D(shaftTex,sampleUv+vec2(-so.x,so.y)).r+texture2D(shaftTex,sampleUv+vec2(so.x,so.y)).r)*.25;
  vec3 outCol=b*(1.-c.a)+c.rgb+bloom*bloomStrength+shaftColor*shaft;
+ // AAA Depth-Occluded Anamorphic Sun Lens Flare & Optical Ghost Rings (Death Stranding / Forza Horizon / Ghost of Tsushima cinema lighting!)
+ if(flarePow>.01&&sunUv.x>-.18&&sunUv.x<1.18&&sunUv.y>-.15&&sunUv.y<1.15){
+  vec2 sC=clamp(sunUv,vec2(.01),vec2(.99));
+  float sVis=step(.99990,texture2D(depthTex,sC).r)+step(.99990,texture2D(depthTex,clamp(sC+vec2(.015,0.),0.,1.)).r)+step(.99990,texture2D(depthTex,clamp(sC-vec2(.015,0.),0.,1.)).r)+step(.99990,texture2D(depthTex,clamp(sC+vec2(0.,.02),0.,1.)).r)+step(.99990,texture2D(depthTex,clamp(sC-vec2(0.,.02),0.,1.)).r);
+  sVis*=.20*smoothstep(-.18,.08,sunUv.x)*smoothstep(1.18,.92,sunUv.x)*smoothstep(-.15,.08,sunUv.y)*smoothstep(1.15,.92,sunUv.y);
+  if(sVis>.01){
+   vec2 fD=(uv0-sunUv)*vec2(aspect,1.);
+   // Sleek horizontal anamorphic streak across sun center
+   float streak=exp(-abs(fD.y)*28.)*exp(-abs(fD.x)*2.4);
+   // Subtle opposite-axis optical ghost halos
+   vec2 g1=(uv0-(vec2(1.)-sunUv)*.72-sunUv*.28)*vec2(aspect,1.);
+   vec2 g2=(uv0-(vec2(1.)-sunUv)*1.12+sunUv*.12)*vec2(aspect,1.);
+   float ring1=exp(-pow((length(g1)-.11)*24.,2.))*.26+exp(-length(g1)*16.)*.18;
+   float ring2=exp(-length(g2)*22.)*.20;
+   vec3 fCol=mix(vec3(1.,.90,.72),vec3(1.,.64,.30),clamp(duskLevel+chapterMix.y*.45,0.,1.));
+   outCol+=(fCol*streak*.22+vec3(1.,.78,.48)*ring1*.24+vec3(.64,.86,1.)*ring2*.22)*sVis*flarePow;
+  }
+ }
  // Crisp optical refraction glass edge on lens raindrops (no milky fog).
  if(dropMask>.05){
   float rimMag=clamp(length(dropSlope),0.,1.);
@@ -5754,6 +5972,7 @@ function renderPost(width){
  const ch=mountainU.mChapter.value;
  const rayPow=(weather.dusk*.76+(1.-weather.dusk-weather.night-weather.rain)*(.34+ch.y*.22+ch.z*.10)+weather.night*.16)*(1.-weather.rain*.78)*forwardVis;
  shaftU.strength.value=Math.max(0,rayPow);
+ lensU.flarePow.value=Math.max(0,(weather.dusk*.92+(1.-weather.dusk-weather.night-weather.rain)*.42)*(1.-weather.rain*.92)*(1.-weather.night*.90)*forwardVis);
  lensU.shaftColor.value.setHex(0xfff1d4).lerp(shaftDuskCol,clamp(weather.dusk*.88+ch.y*.32*(1.-weather.night),0.,1.)).lerp(dayFill,ch.z*.42*(1.-weather.dusk)*(1.-weather.night)).lerp(shaftNightCol,weather.night*.9);
  quad.material=godRayMat;R.setRenderTarget(shaftRT);R.render(screen,ortho);
  // Dual-scale optical bloom pyramid: 1/2-res tight inner glow (bloomRTc) + 1/4-res wide cinema halo (bloomRTa).
@@ -6356,7 +6575,17 @@ arm.rotation.y=s.time*.46;sails.rotation.z=.35+s.time*.51;grassClock.value=s.tim
 if(lighthouseRotor)lighthouseRotor.rotation.y=s.time*.55;
 if(typeof bridgesRadar!=='undefined'&&bridgesRadar)bridgesRadar.rotation.y=-s.time*.95;
 if(lakeSailboat){lakeSailboat.position.y=2.58+.10*Math.sin(s.time*1.35);lakeSailboat.rotation.z=.045*Math.sin(s.time*1.12);lakeSailboat.rotation.x=.025*Math.cos(s.time*.92);}
-// Animate Chapter 2 swirling crimson autumn maple leaves & Chapter 3 rising golden chiral motes!
+// Animate Chapter 1 Hot-Air Balloons (strictly Windmill Valley sky!), Chapter 2 Maple Leaves & Wish Sky-Lanterns, Chapter 3 Chiral Motes & Ethereal BT Strands!
+ch1Balloons.visible=wCh1>.62;
+if(ch1Balloons.visible){
+ const bFade=T.MathUtils.smoothstep(wCh1,.62,.92);
+ for(const bg of ch1Balloons.children){
+  const u=bg.userData;
+  bg.position.set(bike.position.x*.72+u.baseX+Math.sin(s.time*.18+u.phase)*6.5,u.baseY+Math.sin(s.time*.42+u.phase)*3.2,u.baseZ);
+  bg.rotation.y=s.time*.08+u.phase;
+  bg.scale.setScalar(u.baseSc*bFade);
+ }
+}
 ch2MapleLeaves.visible=wCh2>.04;
 if(ch2MapleLeaves.visible){
  const lSc=.85*Math.min(1,wCh2*2.2);
@@ -6368,6 +6597,18 @@ if(ch2MapleLeaves.visible){
   put(ch2MapleLeaves,i,lx,ly,lz,lSc,lSc,lSc,ph*1.8,ph*1.3,ph*2.1);
  }
  ch2MapleLeaves.instanceMatrix.needsUpdate=true;
+}
+ch2SkyLanterns.visible=wCh2>.05;
+if(ch2SkyLanterns.visible){
+ ch2LanternSkyMat.opacity=.88*Math.min(1,wCh2*1.8);
+ for(let i=0;i<28;i++){
+  const seed=i*41+7,lx=bike.position.x+(hash(seed)-.5)*95+Math.sin(s.time*.35+i)*2.4;
+  const ly=7.5+mod(s.time*(.62+hash(seed+3)*.45)+hash(seed+5)*38,38);
+  const lz=-34-hash(seed+9)*125;
+  const sc=.85+hash(seed+13)*.55;
+  put(ch2SkyLanterns,i,lx,ly,lz,sc,sc,sc,0,s.time*.4+i,0);
+ }
+ ch2SkyLanterns.instanceMatrix.needsUpdate=true;
 }
 ch3ChiralMotes.visible=wCh3>.04;
 if(ch3ChiralMotes.visible){
@@ -6382,6 +6623,8 @@ if(ch3ChiralMotes.visible){
  }
  ch3ChiralMotes.instanceMatrix.needsUpdate=true;
 }
+ch3Strands.visible=wCh3>.05;
+if(ch3Strands.visible){ch3StrandMat.uniforms.uAlpha.value=.38*Math.min(1,wCh3*1.6)*(1.-weather.night*.45);}
 for(const wheel of wheels)wheel.rotation.x=-mod(s.distance/C.radius,tau);atmosphere(s.time);paintWeather();lightGroves();flagBreeze(s.time);
 if(lighthouseBeamMat)lighthouseBeamMat.uniforms.opacity.value=lhFade*(.05+weather.dusk*.22+weather.rain*.18+weather.night*.32);
 alpineMaterial.color.setRGB(1,1,1);
