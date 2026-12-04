@@ -1240,6 +1240,60 @@ fieldStoneMat.onBeforeCompile=s=>{
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,.97,.74),capLichen*.36);`);
 };
 const fieldWall=new T.InstancedMesh(fieldStone,fieldStoneMat,400);fieldWall.frustumCulled=false;fieldWall.castShadow=fieldWall.receiveShadow=true;strip.add(fieldWall);
+
+// --- Pastoral Alpine Micro-Craft: Rolled Golden Hay Bales, Granite Postal Mile-Stones & Roadside Wildflower Tufts ---
+const hayTex=brushTexture(256,128,(g,w,h)=>{
+ g.fillStyle='#c9a252';g.fillRect(0,0,w,h);
+ for(let i=0;i<900;i++){
+  const x=hash(i*17+3)*w,y=hash(i*29+7)*h,len=8+hash(i*13)*18;
+  g.strokeStyle=i%3?'rgba(235,204,124,.55)':'rgba(138,98,38,.45)';g.lineWidth=1.4+hash(i*7)*1.4;
+  g.beginPath();g.moveTo(x,y);g.lineTo(x+len,y+(hash(i*19)-.5)*5);g.stroke();
+ }
+ // Twine binding bands wrapped around the bale circumference
+ for(const ty of [h*.28,h*.72]){g.fillStyle='rgba(92,66,34,.75)';g.fillRect(0,ty-2,w,4);}
+});
+hayTex.wrapS=hayTex.wrapT=T.RepeatWrapping;
+const hayGeo=new T.CylinderGeometry(.82,.82,1.38,16);hayGeo.rotateZ(Math.PI/2);
+const hayMat=new T.MeshStandardMaterial({map:hayTex,bumpMap:hayTex,bumpScale:.035,roughness:.95});
+const hayBales=new T.InstancedMesh(hayGeo,hayMat,18);hayBales.frustumCulled=false;hayBales.castShadow=hayBales.receiveShadow=true;strip.add(hayBales);
+
+// Carved rounded-top granite Alpine postal mile-stone with cream crown & crimson postal band
+const mileTex=brushTexture(128,128,(g,w,h)=>{
+ g.fillStyle='#aba496';g.fillRect(0,0,w,h);
+ for(let i=0;i<600;i++){g.fillStyle=i%2?'rgba(82,78,68,.22)':'rgba(230,224,208,.22)';g.fillRect(hash(i*19)*w,hash(i*31)*h,3,3);}
+ g.fillStyle='#eee4c8';g.fillRect(0,0,w,h*.34);
+ g.fillStyle='#b64636';g.fillRect(0,h*.28,w,h*.10);
+});
+const mileGeo=new T.CylinderGeometry(.155,.185,.74,10);
+const mileMat=new T.MeshStandardMaterial({map:mileTex,roughness:.92});
+const mileStones=new T.InstancedMesh(mileGeo,mileMat,10);mileStones.frustumCulled=false;mileStones.castShadow=mileStones.receiveShadow=true;strip.add(mileStones);
+
+// Hand-painted multi-petal Alpine wildflower meadow cards (zero harsh low-poly triangles — soft storybook blossoms & leafy stems!)
+const wfTex=brushTexture(128,128,(g,w,h)=>{
+ g.clearRect(0,0,w,h);
+ const stems=[[26,48],[48,30],[68,24],[90,38],[106,56],[58,52],[80,60]];
+ for(const [bx,by] of stems){
+  // Slender curved botanical stem + twin tiny basal leaves
+  g.strokeStyle='#4c7638';g.lineWidth=3.2;g.lineCap='round';
+  g.beginPath();g.moveTo(w*.5+(bx-w*.5)*.45,h-2);g.quadraticCurveTo(bx+(w*.5-bx)*.15,by+32,bx,by+4);g.stroke();
+  g.fillStyle='#5c8742';
+  g.beginPath();g.ellipse(bx-7,by+24,7,3,-.5,0,tau);g.fill();
+  g.beginPath();g.ellipse(bx+7,by+28,6.5,2.8,.45,0,tau);g.fill();
+  // Soft 6-petal painted blossom head (white base tinted per instance by wfPalette!)
+  for(let p=0;p<6;p++){
+   const a=p*tau/6;
+   g.fillStyle='rgba(255,255,255,.96)';
+   g.beginPath();g.ellipse(bx+Math.cos(a)*6.8,by+Math.sin(a)*6.8,5.6,3.8,a,0,tau);g.fill();
+  }
+  g.fillStyle='#f4c648';g.beginPath();g.arc(bx,by,3.8,0,tau);g.fill();
+ }
+});
+const wfGeo=cardGeometry(true);
+const wfMat=new T.MeshLambertMaterial({map:wfTex,alphaTest:.32,side:T.DoubleSide});
+const wildflowers=new T.InstancedMesh(wfGeo,wfMat,96);wildflowers.frustumCulled=false;strip.add(wildflowers);
+const wfPalette=[col('#ffe07a'),col('#a4c4ff'),col('#ff9c88'),col('#fffaf0'),col('#cbb2ff')];
+for(let i=0;i<96;i++)wildflowers.setColorAt(i,wfPalette[i%wfPalette.length]);
+
 function stockFieldBoundary(chunk){
  const origin=chunk*20,oakStation=48+Math.ceil((origin-36-48)/266)*266,x=center(oakStation)-12.2;
  postalOak.position.set(x,surface(x,oakStation)-.39,origin-oakStation);
@@ -1256,6 +1310,45 @@ function stockFieldBoundary(chunk){
   }
  }
  fieldWall.count=count;fieldWall.instanceMatrix.needsUpdate=true;
+
+ // Stock rolled golden hay bales on open sunny meadow flanks (strictly |offset| >= 11.8 m, zero overlap with depot/bridge/oak!)
+ let hCnt=0;
+ const hayBase=Math.floor((origin-20)/42)*42;
+ for(let s=hayBase;s<origin+250&&hCnt<18;s+=42){
+  if(Math.abs(mod(s-169+246,492)-246)<24)continue;
+  if(Math.abs(mod(s-63+133,266)-133)<18)continue;
+  const side=hash(s*17+3)>.5?1:-1,off=12.4+hash(s*31+5)*6.8;
+  const hx=center(s)+side*off,hy=surface(hx,s);
+  put(hayBales,hCnt++,hx,hy+.64,origin-s,1,1,1,0,hash(s*43)*tau,0);
+  if(hCnt<18&&hash(s*59)>.42){
+   const hx2=hx+side*2.15,hy2=surface(hx2,s+1.8);
+   put(hayBales,hCnt++,hx2,hy2+.64,origin-(s+1.8),.96,.96,.96,0,hash(s*71)*tau,0);
+  }
+ }
+ hayBales.count=hCnt;hayBales.instanceMatrix.needsUpdate=true;
+
+ // Stock weathered granite postal mile-stones cleanly outside road shoulder (|offset| = 4.95 m)
+ let mCnt=0;
+ const mBase=Math.floor((origin-20)/64)*64;
+ for(let s=mBase;s<origin+250&&mCnt<10;s+=64){
+  if(Math.abs(mod(s-169+246,492)-246)<16)continue;
+  if(Math.abs(mod(s-63+133,266)-133)<13)continue;
+  const side=Math.floor(s/64)%2===0?-1:1,mx=center(s)+side*4.95,my=surface(mx,s);
+  put(mileStones,mCnt++,mx,my+.32,origin-s,1,1,1,0,-Math.atan(slope(s)),0);
+ }
+ mileStones.count=mCnt;mileStones.instanceMatrix.needsUpdate=true;
+
+ // Stock vivid roadside Alpine wildflower clusters along the near grass verges
+ let wfCnt=0;
+ const wfStart=Math.floor((origin-20)/5)*5;
+ for(let s=wfStart;s<origin+230&&wfCnt<96;s+=5){
+  if(Math.abs(mod(s-169+246,492)-246)<10)continue;
+  const n=s*53+19,side=hash(n)>.5?1:-1,off=4.35+hash(n+7)*3.4;
+  if(side>0&&Math.abs(mod(s-63+133,266)-133)<9.5)continue;
+  const fx=center(s)+side*off,fy=surface(fx,s),sc=.52+hash(n+13)*.34;
+  put(wildflowers,wfCnt++,fx,fy-.02,origin-s,sc*1.15,sc*.95,sc*1.15,0,hash(n+29)*tau,0);
+ }
+ wildflowers.count=wfCnt;wildflowers.instanceMatrix.needsUpdate=true;
 }
 
 
@@ -1313,8 +1406,13 @@ function buildDepot(){
  block('#396356',-.40,1.52,.40,1.32,2.15,.13);
  for(let k=0;k<4;k++)block('#4f7665',-.89+k*.31,1.52,.48,.275,2.00,.02);
  block('#d7b87a',.07,1.48,.52,.077,.09,.065);
+ // Decorative brass Alpine post-horn emblem mounted on the upper timber door panel!
+ part(depot,new T.TorusGeometry(.16,.024,6,14),'#c8a052',-.40,1.72,.545,1,1,1);
+ block('#c8a052',-.40,1.56,.545,.26,.042,.032);
  const wx=1.67;block('#775c47',wx,2.15,.43,1.57,1.28,.16);
  block('#658384',wx,2.15,.53,1.35,1.09,.035);
+ // Soft ivory lace curtain folds inside the shuttered depot window!
+ for(const sd of [-1,1])block('#ede1c2',wx+sd*.46,2.17,.545,.34,1.02,.022);
  for(const x of [wx-.7,wx,wx+.7])block(stationOak,x,2.15,.56,.057,1.18,.068);
  block(stationOak,wx,2.16,.57,1.48,.065,.08);
  block(stationOak,wx,1.53,.58,1.73,.12,.31);
@@ -1362,6 +1460,27 @@ function buildDepot(){
   block('#dcc9a4',x,base+h+.008,z,w+.01,.012,.032);
  }
  parcel(-2.02,.48,1.56,.82,.51,.58);parcel(-1.96,.99,1.54,.66,.36,.50);parcel(-1.40,.48,1.78,.47,.33,.43);
+ // Plump tied canvas alpine mail sack & stacked birch firewood logs nestled cleanly beneath the sorting bench!
+ part(depot,new T.SphereGeometry(.26,12,10),'#cbb58c',-1.38,.73,1.24,1.05,1.28,.95);
+ part(depot,cyl,'#9b4434',-1.38,1.04,1.24,.10,.07,.10);
+ for(let lg=0;lg<6;lg++){
+  const row=Math.floor(lg/3),colI=lg%3;
+  const logM=part(depot,cyl,'#7e5b3e',.88+colI*.28,.58+row*.15,.94,.075,.52,.075);
+  logM.rotation.x=Math.PI/2;
+ }
+ // Carved oak left porch balustrade rail framing the parcel corner
+ block(stationOak,-1.96,1.16,2.00,1.34,.085,.095);
+ for(let b=0;b<4;b++)block(stationOak,-2.45+b*.31,.82,2.00,.065,.62,.065);
+ // Front lintel enamel fascia nameplate ("风邮驿站") hung cleanly right beneath the porch eave so approaching riders read it clearly!
+ const fasciaTex=brushTexture(256,64,(g,w,h)=>{
+  g.fillStyle='#2a5250';g.fillRect(0,0,w,h);
+  g.strokeStyle='#e2c788';g.lineWidth=4;g.strokeRect(5,5,w-10,h-10);
+  g.fillStyle='#f5e6bf';g.font='bold 30px Georgia,"SimSun",serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillText('风 邮 驿 站',w/2,h/2+2);
+ });
+ block(stationOak,0,2.74,2.14,1.98,.44,.06);
+ const fasciaSign=new T.Mesh(new T.PlaneGeometry(1.88,.38),new T.MeshStandardMaterial({map:fasciaTex,roughness:.58}));
+ fasciaSign.position.set(0,2.74,2.176);depot.add(fasciaSign);
  // The enamel box, letter slot, and enamel sign read at different distances.
  const signMap=brushTexture(256,192,(g,w,h)=>{
   g.fillStyle='#ecd6a5';g.fillRect(0,0,w,h);g.strokeStyle='#754b38';g.lineWidth=7;g.strokeRect(7,7,w-14,h-14);
@@ -1372,9 +1491,13 @@ function buildDepot(){
  for(const x of [-2.56,-1.76])block('#595343',x,2.62,2.72,.037,.42,.04);
  block(stationOak,-2.16,2.30,2.72,1.30,.84,.10);
  const sign=new T.Mesh(new T.PlaneGeometry(1.22,.78),new T.MeshStandardMaterial({map:signMap,roughness:.80}));sign.position.set(-2.16,2.30,2.778);depot.add(sign);
- // Stepped chimney and curved ridge tiles interrupt the uniform roof silhouette.
+ // Stepped chimney with twin terracotta pots, wrought-iron weathervane & curved ridge tiles!
  block(stoneWall,1.88,4.19,-.85,.61,2.42,.57);
  block('#b89b79',1.88,5.40,-.85,.75,.18,.70);
+ for(const cx of [1.73,2.03])part(depot,cyl,'#b25b42',cx,5.68,-.85,.10,.42,.10);
+ part(depot,cyl,'#464e4d',-2.25,5.22,-.71,.035,1.05,.035);
+ block('#c8a052',-2.25,5.62,-.71,.62,.055,.035);
+ part(depot,new T.ConeGeometry(.085,.22,6),'#c8a052',-1.92,5.62,-.71,1,1,1).rotation.z=-Math.PI/2;
  for(let j=0;j<13;j++){const cap=part(depot,cyl,'#a6694e',-2.82+j*.47,4.7,-.71,.13,.47,.13);cap.rotation.z=Math.PI/2;}
  // Merge fixed pieces by material so porch detailing does not multiply draw calls on a phone.
  const batches=new Map();
@@ -1544,6 +1667,16 @@ for(const [i,house] of villageHouses.entries()){
   const tower=part(house,new T.CylinderGeometry(.99,1.08,4.33,10),plaster,1.82,2.07,.78,1,1,1);
   part(house,new T.ConeGeometry(1.35,1.57,10),'#586c74',tower.position.x,4.91,.78,1,1,1);
  }
+ // Add rustic stone chimneys with terracotta pots + alpine red geranium window boxes to every village cottage!
+ part(house,box,'#9e937d',-1.15+(i%2)*2.3,3.95,-.55,.68,1.95,.68);
+ part(house,box,'#cbb896',-1.15+(i%2)*2.3,4.95,-.55,.82,.16,.82);
+ part(house,cyl,'#b2553d',-1.15+(i%2)*2.3,5.20,-.55,.15,.36,.15);
+ if(i!==2){
+  for(const wx of [-1.35,1.35]){
+   part(house,box,timber,wx,1.12,1.90,.82,.18,.22);
+   for(let fb=-1;fb<=1;fb++)part(house,round,fb===0?'#e67452':'#c84438',wx+fb*.22,1.28,1.92,.15,.14,.14);
+  }
+ }
 }
 const stoneWall=new T.MeshStandardMaterial({color:'#ffecd1',map:bridgeAlbedo,normalMap:stoneNormal,normalScale:new T.Vector2(.88,.88),roughnessMap:stoneRough,roughness:1});
 stoneWall.onBeforeCompile=shader=>{
@@ -1620,6 +1753,10 @@ function viaduct(){
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.50,.37),.39);`);
  };
  const vaultMesh=new T.Mesh(vault,vaultStone);vaultMesh.castShadow=vaultMesh.receiveShadow=true;g.add(vaultMesh);
+ // Flush-mounted carved stone & gilded brass postal crest medallion on the central arch keystone (stays strictly inside keystone footprint!)
+ const keyPlate=part(g,new T.CylinderGeometry(.56,.60,.12,16),'#c8a256',0,6.68,2.39,1,1,1);keyPlate.rotation.x=Math.PI/2;
+ const keyRing=part(g,new T.TorusGeometry(.44,.048,6,18),'#7a5e36',0,6.68,2.44,1,1,1);
+ part(g,box,'#503b25',0,6.68,2.45,.46,.30,.04);
  // A light timber parapet and an asymmetric wayside shelter break up the skyline.
  for(const z of [-.05,2.30]){
   const coping=new T.InstancedMesh(box,cutStone,32);
@@ -1868,6 +2005,15 @@ function flagBreeze(time){
  }
  const door=new T.Shape();door.moveTo(-.56,0);door.lineTo(.56,0);door.lineTo(.56,1.04);door.absarc(0,1.04,.56,0,Math.PI,false);door.closePath();
  const opening=part(mill,new T.ShapeGeometry(door),'#655743',-1.37,4.35,2.10,1,1,1);opening.rotation.y=-.52;
+ // Windmill storytelling craft: stacked flour sacks on the timber gallery deck, wooden tail-pole wheel & gilded spire finial!
+ for(const [sx,sz,r] of [[1.45,2.35,.32],[1.92,2.08,.28],[1.68,2.22,.24]]){
+  part(mill,round,'#d6c49a',sx,3.62+(r<.26?.36:0),sz,r*1.15,r*1.28,r*.95);
+ }
+ diagonal(mill,[0,8.25,-2.65],[0,1.65,-6.2],timber,.16);
+ const tailWheel=part(mill,new T.TorusGeometry(.88,.085,6,14),timber,0,1.85,-6.15,1,1,1);tailWheel.rotation.y=Math.PI/2;
+ part(mill,cyl,'#c9a252',0,12.15,0,.09,1.25,.09);
+ part(mill,round,'#d8b35e',0,11.75,0,.24,.24,.24);
+ part(mill,box,'#c9a252',.35,12.48,0,.95,.14,.05);
 }
 
 
@@ -2340,7 +2486,7 @@ function addPennant(parent,x,y,z,len=3.2,h=.85,hex='#b45242'){
 }
 
 const beaconGlowMats=[];
-let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterMat=null;
+let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterMat=null,aqWaterfallMat=null,lakeSailboat=null;
 
 // =========================================================================
 // CHAPTER 2: TWO-TIER ROMAN ASHLAR AQUEDUCT (RIGHT) + PINE-RIDGE ROMANESQUE CAMPANILE (LEFT)
@@ -2465,6 +2611,64 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
  aqueductWaterMat=new T.MeshStandardMaterial({color:'#4ca6ad',roughness:.16,metalness:.14,emissive:'#1d5662',emissiveIntensity:.28});
  aqGroup.add(new T.Mesh(aqWaterGeo,aqueductWaterMat));
 
+ // --- Dramatic Sunlit Cascading Waterfall Spilling from a Weathered Stone Sluice on Bay 2 of the Aqueduct! ---
+ // Coordinates strictly x >= 47 m (well outside road clearance) pouring down into a foaming boulder plunge pool!
+ {
+  const sx=54.6,sz=-82.0,topY=deckY+1.32,botY=Math.max(4.5,hillY(rightHills,sx-4.5,sz-1.2)-.2);
+  // Carved cut-stone overflow sluice lip jutting from the valley face of the aqueduct parapet
+  const sluice=new T.Mesh(box,cutTrimMat);sluice.position.set(sx-1.55,topY-.18,sz);sluice.rotation.y=.28;sluice.scale.set(2.2,.68,1.75);aqGroup.add(sluice);
+  // Parabolic cascading waterfall curtain geometry (curved outward from sluice to rocky plunge basin!)
+  const wfPos=[],wfUv=[],wfIdx=[],rows=18,cols=8;
+  for(let j=0;j<=rows;j++){
+   const v=j/rows,arcX=-1.8-v*3.6-Math.sin(v*Math.PI*.5)*.9,y=T.MathUtils.lerp(topY-.10,botY,v*v*.65+v*.35);
+   const spread=.62+v*1.45;
+   for(let i=0;i<=cols;i++){
+    const u=i/cols-.5,wave=.14*Math.sin(u*9+v*5)*v;
+    wfPos.push(sx+arcX+wave,y,sz+u*spread*2);
+    wfUv.push(i/cols,v);
+    if(j&&i){const k=j*(cols+1)+i;wfIdx.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);}
+   }
+  }
+  const wfGeo=new T.BufferGeometry();
+  wfGeo.setAttribute('position',new T.Float32BufferAttribute(wfPos,3));wfGeo.setAttribute('uv',new T.Float32BufferAttribute(wfUv,2));
+  wfGeo.setIndex(wfIdx);wfGeo.computeVertexNormals();
+  aqWaterfallMat=new T.ShaderMaterial({
+   uniforms:{t:grassClock,skyLow:{value:col('#c7e4e8')},sunCol:{value:col('#fff0d2')},night:{value:0},rain:{value:0},estateCov:{value:1}},
+   transparent:true,depthWrite:false,side:T.DoubleSide,
+   vertexShader:`varying vec2 vUv;varying vec3 vW;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+   fragmentShader:`varying vec2 vUv;varying vec3 vW;uniform float t,night,rain,estateCov;uniform vec3 skyLow,sunCol;
+   void main(){
+    if(estateCov<.999){float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(smoothstep(0.,.45,estateCov)<ign)discard;}
+    float edge=smoothstep(0.,.22,vUv.x)*smoothstep(1.,.78,vUv.x);
+    float s1=sin(vUv.x*22.+sin(vUv.y*9.-t*5.5)*1.4)*.5+.5;
+    float s2=sin(vUv.x*37.-vUv.y*16.+t*8.2)*.5+.5;
+    float streak=smoothstep(.28,.88,s1*.62+s2*.38);
+    float plungeFoam=smoothstep(.68,1.,vUv.y)*(.65+.35*sin(vUv.x*18.+t*6.));
+    vec3 aqua=mix(vec3(.26,.64,.70),vec3(.09,.22,.32),night*.8);
+    vec3 froth=mix(vec3(.92,.97,.98)*mix(vec3(1.),sunCol,.35),vec3(.42,.54,.68),night*.75);
+    vec3 colOut=mix(aqua,froth,clamp(streak*.72+plungeFoam*.65,0.,1.));
+    float fogD=length(cameraPosition-vW);float fogF=1.-exp(-(fogD*.004)*(fogD*.004));
+    colOut=mix(colOut,skyLow,clamp(fogF,0.,1.));
+    float alpha=edge*(.58+streak*.30+plungeFoam*.18)*smoothstep(0.,.06,vUv.y)*smoothstep(1.,.92,vUv.y)*.92*smoothstep(.10,1.,estateCov);
+    gl_FragColor=vec4(colOut,alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+  });
+  const wfMesh=new T.Mesh(wfGeo,aqWaterfallMat);wfMesh.renderOrder=2;aqGroup.add(wfMesh);
+  // Foaming rocky plunge basin + mossy boulders catching the waterfall mist at the slope foot!
+  const poolDisk=new T.Mesh(new T.CircleGeometry(3.8,20),aqueductWaterMat);
+  poolDisk.rotation.x=-Math.PI/2;poolDisk.position.set(sx-5.6,botY+.18,sz);aqGroup.add(poolDisk);
+  const foamRing=new T.Mesh(new T.RingGeometry(.8,3.2,20),new T.MeshStandardMaterial({color:'#dceeea',roughness:.82,transparent:true,opacity:.72}));
+  foamRing.rotation.x=-Math.PI/2;foamRing.position.set(sx-5.6,botY+.24,sz);aqGroup.add(foamRing);
+  for(let rb=0;rb<7;rb++){
+   const ba=rb*tau/7+.4,br=3.4+hash(rb*19)*1.1;
+   const bRock=new T.Mesh(new T.IcosahedronGeometry(1,1),castleCrag.material);
+   bRock.position.set(sx-5.6+Math.cos(ba)*br,botY+.35,sz+Math.sin(ba)*br);
+   bRock.scale.set(1.2+hash(rb*11)*.9,.85+hash(rb*23)*.65,1.1+hash(rb*17)*.8);bRock.rotation.y=ba;aqGroup.add(bRock);
+  }
+ }
+
  // --- LEFT: Pine-Ridge Romanesque Abbey Campanile (Double-Arched Bifora Windows + True Arched Cloister) ---
  const abbeyRidge=new T.Group(),tx=-64,tz=-136,ty=hillY(leftHills,tx,tz)-.6;
  abbeyRidge.position.set(tx,ty,tz);abbeyRidge.rotation.y=.28;aqueductEstate.add(abbeyRidge);
@@ -2525,10 +2729,16 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
   const slopeRoof=new T.Mesh(box,tiledRoof);slopeRoof.position.set(-10.8,12.1,-2.2+side*2.45);slopeRoof.scale.set(16.6,.48,6.2);
   slopeRoof.rotation.x=side*.62;slopeRoof.castShadow=true;abbeyRidge.add(slopeRoof);
  }
- // Stone ridge coping & chapel rose window facing the valley
+ // Stone ridge coping & glowing stained-glass chapel rose window facing the valley + gilded campanile clock face!
  const chapRidge=new T.Mesh(box,cutTrimMat);chapRidge.position.set(-10.8,14.1,-2.2);chapRidge.scale.set(16.8,.42,.52);abbeyRidge.add(chapRidge);
  const roseRing=new T.Mesh(new T.TorusGeometry(1.45,.22,6,18),cutTrimMat);roseRing.position.set(-10.8,7.4,2.3);abbeyRidge.add(roseRing);
- part(abbeyRidge,new T.CircleGeometry(1.35,16),'#457077',-10.8,7.4,2.24,1,1,1);
+ const roseGlowMat=new T.MeshStandardMaterial({color:'#5a7c82',emissive:'#f4a246',emissiveIntensity:.22,roughness:.45});
+ beaconGlowMats.push([roseGlowMat,.16,2.1]);
+ const rosePane=new T.Mesh(new T.CircleGeometry(1.35,16),roseGlowMat);rosePane.position.set(-10.8,7.4,2.24);abbeyRidge.add(rosePane);
+ // Ornate gilded dial clock on the Campanile shaft facing the alpine road
+ const clockRim=new T.Mesh(new T.TorusGeometry(1.55,.16,6,20),warmBrassMat);clockRim.position.set(0,16.8,3.28);abbeyRidge.add(clockRim);
+ const clockFace=part(abbeyRidge,new T.CircleGeometry(1.45,18),'#f2e6c4',0,16.8,3.24,1,1,1);
+ part(abbeyRidge,box,'#343d3e',0,17.25,3.30,.12,.95,.05);part(abbeyRidge,box,'#343d3e',.38,16.8,3.30,.75,.12,.05);
  for(let s=0;s<4;s++){const sp=new T.Mesh(box,cutTrimMat);sp.position.set(-10.8,7.4,2.32);sp.rotation.z=s*Math.PI/4;sp.scale.set(.14,2.7,.12);abbeyRidge.add(sp);}
  for(const wx of [-15.8,-13.5,-8.1,-5.8]){
   part(abbeyRidge,box,'#457077',wx,6.2,2.26,.92,2.45,.14);
@@ -2699,19 +2909,20 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
    float shore=smoothstep(.76,1.,r);
    float w1=sin(vW.x*.55+t*1.45+sin(vW.z*.38))*.5+.5;
    float w2=cos(vW.z*.68-t*1.15+sin(vW.x*.42))*.5+.5;
-   vec3 n=normalize(vec3((w1-.5)*.085,1.,(w2-.5)*.085));
+   float w3=sin((vW.x*.95-vW.z*1.15)+t*2.1)*.5+.5;
+   vec3 n=normalize(vec3((w1-.5)*.14+(w3-.5)*.06,1.,(w2-.5)*.14-(w3-.5)*.06));
    vec3 viewV=normalize(cameraPosition-vW);
-   float fres=pow(max(1e-4,1.-max(0.,dot(n,viewV))),3.2);
-   vec3 deepCol=mix(vec3(.09,.37,.44),vec3(.04,.13,.22),night*.85);
-   vec3 shallowCol=mix(vec3(.24,.56,.54),vec3(.09,.22,.28),night*.80);
-   vec3 waterCol=mix(deepCol,shallowCol,shore*.82);
-   vec3 skyRef=mix(skyLow,skyTop,.38)*(1.-.30*rain);
-   vec3 colOut=mix(waterCol,skyRef,clamp(.22+fres*.72,0.,.88));
+   float fres=pow(max(1e-4,1.-max(0.,dot(n,viewV))),3.0);
+   vec3 deepCol=mix(vec3(.03,.32,.40),vec3(.03,.11,.20),night*.85);
+   vec3 shallowCol=mix(vec3(.12,.54,.52),vec3(.06,.19,.26),night*.80);
+   vec3 waterCol=mix(deepCol,shallowCol,shore*.85)*(0.86+0.28*(w1*.55+w3*.45));
+   vec3 skyRef=mix(skyLow,skyTop,.48)*(1.-.28*rain);
+   vec3 colOut=mix(waterCol,skyRef,clamp(.10+fres*.46,0.,.58));
    vec3 halfV=normalize(sunDir+viewV);
-   float glint=pow(max(1e-4,dot(n,halfV)),48.)*(1.-rain*.88)*(1.-night*.72);
-   colOut+=sunCol*glint*.75;
-   float foam=smoothstep(.88,.99,r)*(.55+.45*sin(vW.x*1.2+vW.z*1.1-t*2.1));
-   colOut=mix(colOut,mix(vec3(.78,.87,.84),skyLow,.55),foam*.42);
+   float glint=pow(max(1e-4,dot(n,halfV)),38.)*(1.-rain*.88)*(1.-night*.72);
+   colOut+=sunCol*glint*.95;
+   float foam=smoothstep(.86,.99,r)*(.55+.45*sin(vW.x*1.2+vW.z*1.1-t*2.1));
+   colOut=mix(colOut,mix(vec3(.82,.92,.90),skyLow,.42),foam*.48);
    float fogD=length(cameraPosition-vW);
    float fogF=1.-exp(-(fogD*.004)*(fogD*.004));
    colOut=mix(colOut,skyLow,clamp(fogF,0.,1.));
@@ -2742,6 +2953,49 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
  const boat=new T.Group();boat.position.set(8.8,.22,-2.4);boat.rotation.y=.48;jetty.add(boat);
  part(boat,new T.SphereGeometry(1,14,8,0,tau,Math.PI*.48,Math.PI*.52),'#8d5d3b',0,.42,0,1.05,.55,2.25);
  part(boat,box,'#b38358',0,.34,0,1.4,.08,.36);
+ // Pier timber casks & coiled hemp mooring rope + lakeside mossy boulders & reeds along the near-west lake shore!
+ for(const [bx,bz] of [[2.2,-.85],[2.85,-.72],[2.52,-.35]])part(jetty,cyl,'#7f5739',bx,1.04,bz,.32,.72,.32);
+ const ropeCoil=part(jetty,new T.TorusGeometry(.28,.08,6,14),'#c6ae7e',6.8,.68,-.82,1,1,1);ropeCoil.rotation.x=Math.PI/2;
+ for(let r=0;r<12;r++){
+  const a=Math.PI*.72+r*.078,rx=62+Math.cos(a)*29.8*1.06,rz=-96+Math.sin(a)*29.8*1.58;
+  if(rx<35)continue;
+  const shoreRock=new T.Mesh(new T.IcosahedronGeometry(1,1),castleCrag.material);
+  shoreRock.position.set(rx,2.55,rz);shoreRock.scale.set(.9+hash(r*17)*1.1,.55+hash(r*13)*.5,.85+hash(r*29)*1.0);
+  shoreRock.rotation.y=hash(r*31)*tau;lighthouseEstate.add(shoreRock);
+  // Clustered windswept lakeside reed stalks with natural tilt & height variation
+  for(let k=0;k<4;k++){
+   const reed=part(lighthouseEstate,cyl,k%2?'#4f753e':'#6c8f48',rx+(hash(r*7+k)-.5)*1.5,3.10,rz+(hash(r*11+k)-.5)*1.5,.038,1.25+hash(r*19+k)*.65,.038);
+   reed.rotation.set((hash(r*23+k)-.5)*.32,0,(hash(r*37+k)-.5)*.32);
+  }
+ }
+ // --- Graceful White-Sailed Alpine Postal Skiff Bobbing Gently on the Turquoise Glacial Lake! ---
+ lakeSailboat=new T.Group();lakeSailboat.position.set(54.5,2.58,-108);lakeSailboat.rotation.y=.52;lighthouseEstate.add(lakeSailboat);
+ const hull=part(lakeSailboat,new T.SphereGeometry(1,18,10,0,tau,Math.PI*.48,Math.PI*.52),'#7a4c30',0,.62,0,1.45,.88,3.65);
+ part(lakeSailboat,new T.CylinderGeometry(1.32,1.15,.22,16),'#d8c298',0,.62,0,1.0,1,2.45);
+ part(lakeSailboat,box,'#efe3c8',0,.95,.35,1.35,.55,1.75); // Cozy white deckhouse cabin
+ part(lakeSailboat,cyl,'#6c4d34',0,3.85,-.25,.09,6.4,.09); // Tall spruce mast
+ part(lakeSailboat,cyl,'#6c4d34',0,1.65,1.35,.065,3.2,.065).rotation.x=Math.PI/2; // Horizontal boom
+ // Curved billowing cream-and-terracotta canvas mainsail & jib sail catching the sunlit lake breeze!
+ const sailPos=[],sailCol=[],sailIdx=[],sN=10,sM=8;
+ const cCre=col('#f5ecd4'),cStr=col('#bd4e38');
+ for(let j=0;j<=sM;j++)for(let i=0;i<=sN;i++){
+  const u=i/sN,v=j/sM,z=-.18+u*(3.25-v*2.75),y=1.72+v*4.85,billow=.62*Math.sin(u*Math.PI)*Math.sin(v*Math.PI);
+  sailPos.push(billow,y,z);
+  const stripe=v>.42&&v<.56;
+  const sc=stripe?cStr:cCre;sailCol.push(sc.r,sc.g,sc.b);
+  if(j&&i){const k=j*(sN+1)+i;sailIdx.push(k-sN-2,k-sN-1,k,k-sN-2,k,k-1);}
+ }
+ const mainSailGeo=new T.BufferGeometry();
+ mainSailGeo.setAttribute('position',new T.Float32BufferAttribute(sailPos,3));mainSailGeo.setAttribute('color',new T.Float32BufferAttribute(sailCol,3));
+ mainSailGeo.setIndex(sailIdx);mainSailGeo.computeVertexNormals();
+ const mainSail=new T.Mesh(mainSailGeo,new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide}));
+ mainSail.castShadow=true;lakeSailboat.add(mainSail);
+ // Forward triangular jib sail + fluttering crimson masthead pennant
+ const jibGeo=new T.BufferGeometry();
+ jibGeo.setAttribute('position',new T.Float32BufferAttribute([0,6.35,-.28, .28,1.75,-2.95, .18,1.75,-.42],3));
+ jibGeo.computeVertexNormals();
+ lakeSailboat.add(new T.Mesh(jibGeo,new T.MeshStandardMaterial({color:'#f4ebd2',roughness:.86,side:T.DoubleSide})));
+ addPennant(lakeSailboat,0,4.85,-.25,1.65,.42,'#c44b36');
 
  // Storybook Swiss/Tyrolean Alpine Chalet builder — true triangular gables, half-timber trusses, shuttered windows, flower boxes & varied silhouettes!
  function buildSwissChalet(cx,cz,sc,rot,kind){
@@ -3735,6 +3989,37 @@ for(const lCol of ['#9c6847','#b27c55','#855435','#a46c40']){
 for(const z of [.52,.78]){const clampBand=part(bike,cyl,'#b8b6a3',.259,.417+(z-.691)*.097,z,.069,.023,.069);clampBand.rotation.x=Math.PI/2-.096;}
 bar(bike,'#81887b',[.26,.431,.763],[.21,.563,.713],.019);
 const nozzle=part(bike,cyl,'#434b46',.259,.439,.950,.043,.016,.043);nozzle.rotation.x=Math.PI/2;
+// Heat-blued anodized titanium exhaust burn tip + twin stainless mounting collars!
+const heatTipMat=new T.MeshPhysicalMaterial({color:'#486694',metalness:.90,roughness:.20,clearcoat:.85,clearcoatRoughness:.12});
+motoWetMats.push(heatTipMat);
+const heatTip=new T.Mesh(new T.CylinderGeometry(.056,.062,.068,18,1,true),heatTipMat);
+heatTip.position.set(.259,.438,.926);heatTip.rotation.x=Math.PI/2-.096;bike.add(heatTip);
+
+// Death Stranding Odradek Holographic Cyan Terrain-Scan Pulse Ring (sweeps smoothly across the road on stamp or close seal lock!)
+const odradekPulseU={prog:{value:2.0},tint:{value:col('#28e6ff')}};
+const odradekPulseMat=new T.ShaderMaterial({
+ uniforms:odradekPulseU,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+ vertexShader:`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 vP;uniform float prog;uniform vec3 tint;
+ void main(){
+  float r=length(vP);
+  float wave=smoothstep(.80,.95,r)*smoothstep(1.0,.96,r);
+  float inner=smoothstep(.62,.78,r)*smoothstep(.84,.76,r)*.35;
+  float grid=.65+.35*sin(atan(vP.y,vP.x)*24.);
+  float fade=smoothstep(0.,.10,prog)*pow(max(1e-4,1.-clamp(prog,0.,1.)),1.6);
+  float a=(wave+inner)*grid*fade*.65;
+  if(a<.004)discard;
+  gl_FragColor=vec4(tint,a);
+ }`
+});
+const odradekPulseMesh=new T.Mesh(new T.RingGeometry(.60,1.0,48),odradekPulseMat);
+odradekPulseMesh.rotation.x=-Math.PI/2;odradekPulseMesh.position.y=.085;odradekPulseMesh.visible=false;odradekPulseMesh.renderOrder=4;
+scene.add(odradekPulseMesh);
+let odradekPulseTime=-10,odradekLastSeal=-1;
+function triggerOdradekPulse(gold){
+ odradekPulseTime=state.time;
+ odradekPulseU.tint.value.set(gold?'#ffbc42':'#22e4ff');
+}
 const shellPaint=brushTexture(256,128,(g,w,h)=>{
  g.fillStyle='#f1eee6';g.fillRect(0,0,w,h);
  for(let i=0;i<650;i++){const x=hash(i*23+5)*w,y=hash(i*37+19)*h;g.fillStyle=i%5?'rgba(111,125,116,.12)':'rgba(186,147,96,.55)';g.fillRect(x,y,.65+1.5*hash(i),.85);}
@@ -3989,6 +4274,14 @@ function courierMotion(time,speed,roll){
  odradekCoreMat.color.set(sealProx>.45?'#4c2804':'#053842');
  odradekCoreMat.emissive.setRGB(.04+sealProx*.96,.82-sealProx*.20,1.0-sealProx*.94);
  odradekCoreMat.emissiveIntensity=.68+sealProx*.55+weather.night*.28;
+ // Auto-emit a subtle cyan Odradek terrain-scan ring once as we close within 24 m of each upcoming postal seal during active riding!
+ if(state.running&&distToSeal<24&&distToSeal>4&&odradekLastSeal!==state.next){odradekLastSeal=state.next;triggerOdradekPulse(false);}
+ const pAge=time-odradekPulseTime;
+ if(pAge>=0&&pAge<1.35){
+  const p=pAge/1.35,rad=1.2+p*17.5;
+  odradekPulseMesh.visible=true;odradekPulseMesh.position.set(bike.position.x,.085,0);odradekPulseMesh.scale.set(rad,rad,1);
+  odradekPulseU.prog.value=p;
+ }else odradekPulseMesh.visible=false;
 }
 
 // Weather and atmosphere. All lighting samples read one interpolated clock.
@@ -4062,6 +4355,7 @@ const [noonClouds,sunsetClouds]=await Promise.all(['UklGRu5oAQBXRUJQVlA4IOJoAQCQ
 }));
 const skyUniforms={skyNoon:U(noonClouds),skyAmber:U(sunsetClouds),windClock:grassClock,rainCover:U(0),topC:U(weather.sky),lowC:U(weather.horizon),sunC:U(weather.light),lightDir:U(weather.dir),night:U(0),dusk:U(0)};
 if(lakeWaterMat){Object.assign(lakeWaterMat.uniforms,{skyTop:skyUniforms.topC,skyLow:skyUniforms.lowC,sunDir:skyUniforms.lightDir,sunCol:skyUniforms.sunC,night:skyUniforms.night,dusk:skyUniforms.dusk,rain:skyUniforms.rainCover});}
+if(aqWaterfallMat){Object.assign(aqWaterfallMat.uniforms,{skyLow:skyUniforms.lowC,sunCol:skyUniforms.sunC,night:skyUniforms.night,rain:skyUniforms.rainCover});}
 const sky=new T.Mesh(new T.SphereGeometry(860,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniforms,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform vec3 topC,lowC,sunC,lightDir;uniform float night,dusk,windClock,rainCover;uniform sampler2D skyNoon,skyAmber;
 float ch(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ch(i),ch(i+vec2(1.,0.)),f.x),mix(ch(i+vec2(0.,1.)),ch(i+vec2(1.,1.)),f.x),f.y);}
@@ -5542,7 +5836,7 @@ stampKick*=Math.exp(-5.5*dt);
 changeLens((Number(keys.has("e"))-Number(keys.has("q")))*dt*.86);s.w=mix(s.w,s.target,ease(8,dt));if(Math.abs(s.target-s.w)<.0001)s.w=s.target;
 if(!pointers.size){const decay=Math.exp(-5.2*dt);s.yaw*=decay;s.pitch*=decay;if(Math.abs(s.yaw)+Math.abs(s.pitch)<.0005){s.yaw=0;s.pitch=0;}}
 if(touring){tourTime+=dt;if(tourTime>=15)setTour(false);}else if(tourExit>=0){tourExit+=dt;if(tourExit>=.65)tourExit=-1;}
-if(s.distance>=s.next){let hit=Math.abs(s.lane-sealLane())<1.08;if(!touring&&tourExit<0){if(hit){s.score++;s.streak++;stampKick=1;triggerStampBurst();const tEl=el("toast");tEl.textContent=s.streak>1?"已盖邮戳 +1 · 连击 ×"+s.streak:"已盖邮戳　+1";tEl.classList.remove("pop");void tEl.offsetWidth;tEl.classList.add("pop");}else{s.streak=0;el("toast").textContent="错过邮标";}sound.stamp(hit,s.streak);noticeUntil=s.time+1.4;}s.next+=95;}}
+if(s.distance>=s.next){let hit=Math.abs(s.lane-sealLane())<1.08;if(!touring&&tourExit<0){if(hit){s.score++;s.streak++;stampKick=1;triggerStampBurst();if(typeof triggerOdradekPulse==='function')triggerOdradekPulse(true);const tEl=el("toast");tEl.textContent=s.streak>1?"已盖邮戳 +1 · 连击 ×"+s.streak:"已盖邮戳　+1";tEl.classList.remove("pop");void tEl.offsetWidth;tEl.classList.add("pop");}else{s.streak=0;el("toast").textContent="错过邮标";}sound.stamp(hit,s.streak);noticeUntil=s.time+1.4;}s.next+=95;}}
 function sealLane(){return (Math.floor((state.next-65)/95)%2===0?-1:1)*1.65;}
 function shift(now,prev,val,reset){dustU[prev].value=reset?val:dustU[now].value;dustU[now].value=val;}
 function draw(dt,reset=false){const s=state,c=Math.floor(s.distance/20);if(c!==chunkId){restock(c);chunkId=c;}strip.position.z=mod(s.distance,20);showWaypoints(strip.position.z);
@@ -5574,6 +5868,7 @@ lighthouseEstate.visible=lhZ>-200&&lhZ<235;
 lighthouseEstate.updateMatrixWorld(true);
 arm.rotation.y=s.time*.46;sails.rotation.z=.35+s.time*.51;grassClock.value=s.time;
 if(lighthouseRotor)lighthouseRotor.rotation.y=s.time*.55;
+if(lakeSailboat){lakeSailboat.position.y=2.58+.10*Math.sin(s.time*1.35);lakeSailboat.rotation.z=.045*Math.sin(s.time*1.12);lakeSailboat.rotation.x=.025*Math.cos(s.time*.92);}
 for(const wheel of wheels)wheel.rotation.x=-mod(s.distance/C.radius,tau);atmosphere(s.time);paintWeather();lightGroves();flagBreeze(s.time);
 if(lighthouseBeamMat)lighthouseBeamMat.uniforms.opacity.value=lhFade*(.05+weather.dusk*.22+weather.rain*.18+weather.night*.32);
 alpineMaterial.color.setRGB(1,1,1);
