@@ -260,19 +260,57 @@ ridge(2,-286,18,['#6a994f','#a2b865']);
 const farFloorMat=new T.MeshStandardMaterial({color:'#8aa584',roughness:.98});
 valleyFarMats.push(farFloorMat);
 const farFloorMesh=new T.Mesh(box,farFloorMat);farFloorMesh.position.set(0,-2.35,-410);farFloorMesh.scale.set(460,4.2,380);land.add(farFloorMesh);
-// Broad terraces support the mill and the tiled roofs above the travelling meadow.
+// Sculpted organic hillside bluffs (replaces smooth primitive sphere dome with natural ridge relief & limestone strata!)
 const bankOffset=17;
-const bluff=new T.SphereGeometry(1,32,14); 
-part(castleEstate,bluff,'#7caa50',-29-bankOffset-6,-4,-66,22,12,25);
-part(estateRight,bluff,'#92b25b',34+bankOffset,-5,-77,27,13,30);
-// The mill stands on the western shoulder of the village, in the forward view on both bends.
+const bluff=(()=>{
+ const g=new T.SphereGeometry(1,40,20);
+ const p=g.attributes.position,colA=[],cGrass=col('#7eab50'),cSun=col('#9fc060'),cRock=col('#969482'),cTmp=col(0);
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const strata=Math.sin(x*5.2+z*4.1)*.032+Math.cos(x*9.5-z*7.8)*.016+Math.sin(y*11.+x*4.)*.012;
+  const lift=y>0?strata*(1-y*.42):0;
+  const nx=x*(1+lift*.85),ny=y+lift*.65,nz=z*(1+lift*.85);
+  p.setXYZ(i,nx,ny,nz);
+  const rockMask=T.MathUtils.smoothstep(Math.hypot(x,z),.58,.92)*T.MathUtils.smoothstep(y,.05,.55)*(.5+.5*Math.sin(x*7.5-z*6.2));
+  cTmp.copy(cGrass).lerp(cSun,T.MathUtils.clamp(y*.8+.25*Math.sin(x*4+z*3),0,1)).lerp(cRock,rockMask*.55);
+  colA.push(cTmp.r,cTmp.g,cTmp.b);
+ }
+ g.setAttribute('color',new T.Float32BufferAttribute(colA,3));g.computeVertexNormals();return g;
+})();
+const castleBluffMat=material('#7caa50').clone();castleBluffMat.vertexColors=true;
+const rightBluffMat=material('#92b25b').clone();rightBluffMat.vertexColors=true;
+{const b1=new T.Mesh(bluff,castleBluffMat);b1.position.set(-29-bankOffset-6,-4,-66);b1.scale.set(22,12,25);b1.receiveShadow=true;castleEstate.add(b1);}
+{const b2=new T.Mesh(bluff,rightBluffMat);b2.position.set(34+bankOffset,-5,-77);b2.scale.set(27,13,30);b2.receiveShadow=true;estateRight.add(b2);}
+// Architectural Alpine Stone & Timber Windmill: flared plinth, waist observation gallery with balusters, arched dormer & brass weathervane!
+const postWindows=[], villageHouses=[];
 const mill=new T.Group();estateRight.add(mill);
 mill.position.set(39,terraceY(39,-119,58,-117,32,34,-4,27)+.15,-119);
 mill.scale.setScalar(1.37);mill.rotation.y=-.22;
-part(mill,new T.CylinderGeometry(2.2,3.3,8.8,16),'#f1d8a6',0,4.1,0,1,1,1);
-part(mill,new T.ConeGeometry(3,3.1,16),'#ad503a',0,10,0,1,1,1);
+part(mill,new T.CylinderGeometry(3.25,3.75,1.8,18),'#9e9786',0,.75,0,1,1,1);
+part(mill,new T.CylinderGeometry(2.2,3.3,8.8,18),'#f1d8a6',0,4.1,0,1,1,1);
+part(mill,new T.ConeGeometry(3.15,3.25,18),'#ad503a',0,10.05,0,1,1,1);
+// Brass weathervane finial crowning the conical roof cap
+part(mill,cyl,'#d4a84e',0,11.95,0,.07,.95,.07);
+part(mill,round,'#e2bc66',0,11.65,0,.18,.18,.18);
+part(mill,box,'#d4a84e',.32,12.22,0,.78,.14,.05);
+// Wrap-around timber observation balcony gallery with railings & angled corbel brackets!
+part(mill,new T.CylinderGeometry(3.62,3.42,.20,18),'#7e583b',0,4.35,0,1,1,1);
+part(mill,new T.TorusGeometry(3.52,.075,6,24),'#69472e',0,5.15,0,1,1,1).rotation.x=Math.PI/2;
+for(let b=0;b<16;b++){
+ const ba=b*tau/16,bx=Math.cos(ba),bz=Math.sin(ba);
+ part(mill,box,'#7e583b',bx*3.52,4.76,bz*3.52,.09,.82,.09).rotation.y=-ba;
+ if(b%2===0){
+  const br=part(mill,box,'#6d4c33',bx*3.05,3.88,bz*3.05,.12,.95,.16);
+  br.rotation.y=-ba;br.rotation.z=-.52;
+ }
+}
+// Arched timber dormer window + warm glowing upper loft window
+const millWin=part(mill,box,'#457077',0,6.15,2.52,.82,1.02,.14);postWindows.push(millWin);
+part(mill,box,'#745238',0,5.60,2.60,1.05,.14,.24);
+part(mill,box,'#745238',0,6.72,2.56,1.02,.16,.20);
 for(let i=0;i<2;i++)part(mill,cyl,'#936c48',0,2+i*4,0,3.03-i*.51,.18,3.03-i*.51);
 part(mill,box,'#675342',0,1.45,3.12,1.25,2.9,.17);
+part(mill,box,'#9e9786',0,2.96,3.14,1.52,.22,.28);
 part(mill,cyl,'#6c5544',0,7.3,2.85,.29,1.53,.29).rotation.x=Math.PI/2;
 const sails=new T.Group();mill.add(sails);sails.position.set(0,7.3,3.66);sails.scale.setScalar(1.14);
 for(let i=0;i<4;i++){
@@ -285,19 +323,30 @@ for(let i=0;i<4;i++){
   }
 }
 part(sails,round,'#815938',0,0,.11,.54,.54,.32);
-const postWindows=[], villageHouses=[];
 function cottage(x,z,scale,angle,station=false){
   const p=new T.Group();villageHouses.push(p);estateRight.add(p);p.position.set(x+bankOffset,-5+13*Math.sqrt(Math.max(0,1-((x-34)/27)**2-((z+77)/30)**2)),z);p.scale.setScalar(scale);p.rotation.y=angle;
   part(p,box,'#ae9475',0,-.43,0,4.35,1.04,3.44);
   part(p,box,'#f0dcb6',0,1.28,0,4.3,2.65,3.4);
-  for(const side of [-1,1])part(p,box,'#b5503c',side*1.18,3.01,0,2.85,.23,4.05).rotation.z=-side*.49;
+  for(const side of [-1,1])part(p,box,'#b5503c',side*1.18,3.01,0,2.98,.23,4.28).rotation.z=-side*.49;
   const gable=new T.Shape();gable.moveTo(-2.15,0);gable.lineTo(2.15,0);gable.lineTo(0,1.16);gable.closePath();
   for(const zSide of [-1,1])part(p,new T.ShapeGeometry(gable),'#e5be8c',0,2.57,zSide*1.7,1,1,1).rotation.y=zSide<0?Math.PI:0;
+  // Alpine Fachwerk half-timbering cross-beams + exposed ridge beam + terracotta chimney pot!
+  for(const zf of [1.73,-1.73]){
+   part(p,box,'#7c583c',0,2.60,zf,4.36,.15,.12);
+   part(p,box,'#7c583c',0,3.18,zf,.14,1.10,.12);
+   for(const sx of [-1,1]){
+    const dBeam=part(p,box,'#7c583c',sx*.88,2.92,zf,1.22,.11,.10);dBeam.rotation.z=-sx*.52;
+   }
+  }
+  part(p,box,'#7c583c',0,3.70,0,.22,.20,4.45);
   part(p,box,'#8e644e',1.12,3.67,-.72,.46,1.6,.51);
+  part(p,cyl,'#b5503c',1.12,4.62,-.72,.14,.38,.14);
   part(p,box,'#665045',0,.97,1.725,.88,1.95,.13);
+  // Warm mullioned windows + wooden flower boxes brimming with crimson & golden alpine geraniums!
   for(const side of [-1,1]){
     const w=part(p,box,'#457077',side*1.40,1.62,1.73,.69,.85,.06);postWindows.push(w);
-    part(p,box,'#a76c4b',side*1.4,1.13,1.81,.92,.12,.22);
+    part(p,box,'#a76c4b',side*1.4,1.13,1.81,.96,.16,.24);
+    for(let fl=-1;fl<=1;fl++)part(p,round,fl===0?'#f0c044':'#d44438',side*1.4+fl*.24,1.26,1.84,.14,.11,.12);
   }
   if(station){part(p,box,'#437a76',0,2.2,1.92,2.26,.47,.17);part(p,box,'#f4db95',0,2.2,2.02,.6,.24,.08);}
   p.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true;});
@@ -443,7 +492,7 @@ function paintMeadow(mat,travelling){
  };
  mat.customProgramCacheKey=()=>travelling?'moving-meadow-hd':'terrace-meadow-hd';
 }
-paintMeadow(strip.children[1].material,true);paintMeadow(material('#7caa50'),false);paintMeadow(material('#92b25b'),false);
+paintMeadow(strip.children[1].material,true);paintMeadow(material('#7caa50'),false);paintMeadow(material('#92b25b'),false);paintMeadow(castleBluffMat,false);paintMeadow(rightBluffMat,false);
 for(const g of estateRight.children){
  if(!g.isGroup||!g.children.some(m=>m.geometry?.type==='ShapeGeometry'))continue;
  for(const x of [-1.99,1.99])part(g,box,'#976b4d',x,1.25,1.79,.15,2.55,.14);
@@ -862,6 +911,111 @@ for(const [distance,base,range,dye] of [[-375,32,38,'#6a8d96'],[-332,18,30,'#5d8
   mg.setAttribute('position',new T.Float32BufferAttribute(mPos,3));mg.setAttribute('uv',new T.Float32BufferAttribute(mUv,2));
   mg.setIndex(mIdx);
   const mm=new T.Mesh(mg,mistMat);mm.renderOrder=1;land.add(mm);
+ }
+}
+
+// === BEYOND-ASTRA EPIC DISTANT VISTAS: ANIMATED ALPINE WATERFALLS + 3D VOLUMETRIC CLOUD SEA + CREPUSCULAR GOD RAYS ===
+{
+ // 1) Animated Cascading Glacier & Highland Cliff Waterfalls with Rising Plunge Mist!
+ const wfFallMat=new T.ShaderMaterial({
+  uniforms:{mSunCol:mountainU.mSunCol,mHorizon:mountainU.mHorizon,mSkyCol:mountainU.mSkyCol,mDusk:mountainU.mDusk,mNight:mountainU.mNight,mTime:mountainU.mTime,mChapter:mountainU.mChapter},
+  transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 vUv;uniform vec3 mSunCol,mHorizon,mSkyCol,mChapter;uniform float mDusk,mNight,mTime;
+  float h2(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+  float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
+  void main(){
+   float widthEnv=mix(.36,.16,vUv.y);
+   float cx=abs(vUv.x-.5);
+   float core=1.-smoothstep(widthEnv*.35,widthEnv,cx);
+   float flow1=n2(vec2(vUv.x*14.,vUv.y*7.5+mTime*2.1));
+   float flow2=n2(vec2(vUv.x*26.+3.1,vUv.y*13.+mTime*3.6));
+   float foam=smoothstep(.24,.82,flow1*.62+flow2*.38);
+   float topLip=smoothstep(1.,.86,vUv.y);
+   float plunge=smoothstep(.34,0.,vUv.y)*(1.-smoothstep(.08,.48,cx));
+   float mistPuff=n2(vec2(vUv.x*5.5+mTime*.15,vUv.y*4.5-mTime*.35))*plunge;
+   vec3 waterC=mix(vec3(.74,.90,.96),vec3(1.0,.99,.96),foam*.75+plunge*.45);
+   waterC=mix(waterC,vec3(1.0,.78,.58),mDusk*.55);
+   waterC=mix(waterC,vec3(.78,.88,.94),mChapter.z*.40);
+   waterC=mix(waterC,mSkyCol*.65,mNight*.72);
+   waterC+=mSunCol*foam*.22*(1.-mNight*.85);
+   float a=clamp((core*(.52+.48*foam)*topLip+mistPuff*.68)*.76,0.,.82);
+   if(a<.01)discard;
+   gl_FragColor=vec4(waterC,a);
+  }`
+ });
+ const wfGeo=new T.PlaneGeometry(1,1,4,10);
+ {
+  const wp=wfGeo.attributes.position;
+  for(let i=0;i<wp.count;i++){const y=wp.getY(i);wp.setZ(i,(1-(y+.5))**1.6*2.2);}
+  wfGeo.computeVertexNormals();
+ }
+ for(const [wx,wy,wz,ww,wh,ry] of [
+  [-138,24,-358,14,44,.28],[128,28,-364,16,52,-.26],[-76,18,-324,10,32,.14],[82,20,-332,11,36,-.18],[188,26,-352,15,48,-.34]
+ ]){
+  const wf=new T.Mesh(wfGeo,wfFallMat);
+  wf.position.set(wx,wy,wz);wf.scale.set(ww,wh,1);wf.rotation.y=ry;wf.renderOrder=2;land.add(wf);
+ }
+
+ // 2) Drifting Sculpted 3D Volumetric Cloud Sea Pillows floating around the high Alpine peaks!
+ const cloudSeaMat=new T.ShaderMaterial({
+  uniforms:{mSunCol:mountainU.mSunCol,mHorizon:mountainU.mHorizon,mSkyCol:mountainU.mSkyCol,mDusk:mountainU.mDusk,mNight:mountainU.mNight,mRain:mountainU.mRain,mTime:mountainU.mTime},
+  transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 vUv;uniform vec3 mSunCol,mHorizon,mSkyCol;uniform float mDusk,mNight,mRain,mTime;
+  float ch(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+  float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ch(i),ch(i+vec2(1.,0.)),f.x),mix(ch(i+vec2(0.,1.)),ch(i+vec2(1.,1.)),f.x),f.y);}
+  void main(){
+   vec2 d=(vUv-.5)*vec2(2.0,2.35);
+   float oval=1.-dot(d,d);
+   if(oval<=0.)discard;
+   float fbm=cn(vUv*vec2(4.5,2.8)+vec2(mTime*.018,0.))*.60+cn(vUv*vec2(9.2,5.6)+vec2(mTime*.032,1.7))*.40;
+   float shape=smoothstep(.12,.82,oval*.85+fbm*.42-.16);
+   if(shape<.01)discard;
+   float topLit=smoothstep(.22,.88,vUv.y+fbm*.18);
+   vec3 belly=mix(mix(mSkyCol,mHorizon,.55)*vec3(.80,.86,.94),vec3(.62,.46,.56),mDusk*.68);
+   vec3 crown=mix(vec3(1.0,.99,.95),vec3(1.0,.76,.50),mDusk*.78);
+   vec3 colC=mix(belly,crown,topLit);
+   colC=mix(colC,mHorizon*.88,mRain*.55);
+   colC=mix(colC,mSkyCol*.42,mNight*.78);
+   float alpha=shape*(.38+.14*(1.-mRain))*(1.-mNight*.35);
+   gl_FragColor=vec4(colC,clamp(alpha,0.,.52));
+  }`
+ });
+ const cPlane=new T.PlaneGeometry(1,1);
+ for(const [cx,cy,cz,cw,ch] of [
+  [-210,56,-415,155,34],[-95,68,-440,175,38],[18,74,-465,190,42],[135,64,-430,165,36],[235,54,-405,148,32],
+  [-155,44,-375,125,26],[88,48,-382,135,28],[-32,88,-495,210,44]
+ ]){
+  const cm=new T.Mesh(cPlane,cloudSeaMat);
+  cm.position.set(cx,cy,cz);cm.scale.set(cw,ch,1);cm.renderOrder=2;land.add(cm);
+ }
+
+ // 3) Volumetric Sun-Piercing Crepuscular God Rays (3D Diagonal Valley Light Shafts!)
+ const godRayMat=new T.ShaderMaterial({
+  uniforms:{mSunCol:mountainU.mSunCol,mDusk:mountainU.mDusk,mNight:mountainU.mNight,mRain:mountainU.mRain,mTime:mountainU.mTime,mChapter:mountainU.mChapter},
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 vUv;uniform vec3 mSunCol,mChapter;uniform float mDusk,mNight,mRain,mTime;
+  void main(){
+   float across=pow(max(1e-4,1.-abs(vUv.x-.5)*2.),2.2);
+   float vertical=smoothstep(0.,.32,vUv.y)*smoothstep(1.,.18,vUv.y);
+   float shimmer=.72+.28*sin(vUv.x*9.5+mTime*.22+vUv.y*2.4);
+   vec3 rayC=mix(vec3(1.0,.94,.76),vec3(1.0,.64,.36),mDusk*.80);
+   rayC=mix(rayC,vec3(1.0,.72,.44),mChapter.y*.45);
+   rayC=mix(rayC,vec3(.56,.82,.92),mChapter.z*.65);
+   float vis=(1.-mNight*.95)*(1.-mRain*.55)*(.062+.048*mDusk+.028*mChapter.y+.022*mChapter.z);
+   float a=across*vertical*shimmer*vis;
+   if(a<.002)discard;
+   gl_FragColor=vec4(rayC*a,a);
+  }`
+ });
+ for(const [rx,ry,rz,rw,rh,tilt] of [
+  [-118,58,-280,52,145,-.36],[-42,64,-315,64,165,-.34],[32,68,-335,72,175,-.32],[112,60,-295,58,155,-.35],
+  [-74,48,-220,38,118,-.38],[68,50,-235,42,124,-.34],[158,56,-275,54,145,-.36]
+ ]){
+  const gr=new T.Mesh(cPlane,godRayMat);
+  gr.position.set(rx,ry,rz);gr.scale.set(rw,rh,1);gr.rotation.z=tilt;gr.renderOrder=3;land.add(gr);
  }
 }
 
@@ -2082,19 +2236,63 @@ ch2MapleMat.customProgramCacheKey=()=>'ch2-bonsai-maple-v2';
 const ch2MapleTrunks=new T.InstancedMesh(ch2MapleTrunkGeo,stemMaterial,24);ch2MapleTrunks.frustumCulled=false;ch2MapleTrunks.castShadow=true;strip.add(ch2MapleTrunks);
 const ch2MapleCrowns=new T.InstancedMesh(ch2MapleCrownGeo,ch2MapleMat,24);ch2MapleCrowns.frustumCulled=false;ch2MapleCrowns.castShadow=ch2MapleCrowns.receiveShadow=true;strip.add(ch2MapleCrowns);
 
-// 3) Ch3 Bridges Bay: Towering Wind-Swept Nordic / Icelandic Conifer Spruces (9-tier drooping pine boughs with crisp needle texture!)
+// 3) Ch3 Bridges Bay: Towering Wind-Swept Nordic / Icelandic Conifer Spruces with 512x512 Alpha-Cutout Feathery Pine-Needle Boughs!
+const spruceBoughTex=brushTexture(512,512,(g,w,h)=>{
+ g.clearRect(0,0,w,h);
+ // Dark woody central bough stem + lateral sub-twigs
+ g.strokeStyle='#322820';g.lineWidth=10;g.lineCap='round';
+ g.beginPath();g.moveTo(w*.5,h-12);g.quadraticCurveTo(w*.5,h*.5,w*.5,28);g.stroke();
+ const branches=[[w*.5,h*.78,-145,-60],[w*.5,h*.78,145,-60],[w*.5,h*.58,-132,-72],[w*.5,h*.58,132,-72],[w*.5,h*.38,-96,-68],[w*.5,h*.38,96,-68],[w*.5,h*.22,-54,-46],[w*.5,h*.22,54,-46]];
+ for(const [bx,by,dx,dy] of branches){
+  g.strokeStyle='#3c3127';g.lineWidth=5.5;g.beginPath();g.moveTo(bx,by);g.lineTo(bx+dx,by+dy);g.stroke();
+  // Dense radiating botanical conifer needle sprays along each lateral branch
+  const steps=26;
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,nx=bx+dx*t,ny=by+dy*t;
+   const bAng=Math.atan2(dy,dx);
+   for(const side of [-1,1]){
+    const len=(28+16*Math.sin(t*Math.PI))*(1-t*.35)+hash(i*17+bx+side)*12;
+    const na=bAng+side*(.58+.34*hash(i*31+by));
+    g.strokeStyle=t>.65?'#436d58':(i%2?'#1d3d33':'#2a5042');
+    g.lineWidth=3.4-t*1.1;
+    g.beginPath();g.moveTo(nx,ny);g.lineTo(nx+Math.cos(na)*len,ny+Math.sin(na)*len);g.stroke();
+   }
+  }
+ }
+ // Central spine dense needle tufts
+ for(let i=0;i<56;i++){
+  const t=i/55,ny=h-22-t*(h-46),spread=(1-t*.65)*52;
+  for(const side of [-1,1]){
+   const na=-Math.PI/2+side*(.52+.42*hash(i*23+side*7));
+   const len=24+spread*(.45+.55*hash(i*13));
+   g.strokeStyle=t>.7?'#48735d':(i%3?'#1a382f':'#294f41');
+   g.lineWidth=3.2;g.beginPath();g.moveTo(w*.5,ny);g.lineTo(w*.5+Math.cos(na)*len,ny+Math.sin(na)*len);g.stroke();
+  }
+ }
+});
+spruceBoughTex.anisotropy=R.capabilities.getMaxAnisotropy();
+
 const ch3SpruceTrunkGeo=buildBranchingTrunkGeo([[[[0,-.22,0],[.05,2.2,-.04],[-.03,4.8,.05],[.02,7.4,0]],[.34,.20,.11,.025],7]]);
 const ch3SpruceCrownGeo=(()=>{
- const pos=[],rgb=[],idx=[],c=col(0),cDark=col('#0c1e1a'),cMid=col('#1b382f'),cTip=col('#365a49');
+ const pos=[],uv=[],rgb=[],idx=[],c=col(0),cDark=col('#4d6a5f'),cMid=col('#729284'),cTip=col('#a4c0b0');
  for(let tier=0;tier<9;tier++){
-  const top=2.65+tier*.68,base=1.15+tier*.66,radius=2.15*(1-tier*.095);
-  const fronds=tier>6?10:15;
+  const top=2.65+tier*.68,base=1.12+tier*.66,radius=2.38*(1-tier*.092);
+  const fronds=tier>6?11:16;
   for(let j=0;j<fronds;j++){
-   const n=tier*53+j*17,a=j*tau/fronds+tier*.68,r=radius*(.74+.36*hash(n)),h=base+.22*hash(n+2);
+   const n=tier*53+j*17,a=j*tau/fronds+tier*.68,r=radius*(.76+.36*hash(n)),h=base+.22*hash(n+2);
    const first=pos.length/3;
-   for(const [wA,dist,y,sh] of [[-.22,.64,h+.24,.28],[0,1.0,h-.08,.48],[.22,.64,h+.22,.56],[.02,.22,top-.14,.78],[0,0,top,.46]]){
+   // Curved UV-mapped drooping conifer bough card (base at trunk -> wide feathery needle spray -> drooping outer tip!)
+   const pts=[
+    [-.34,.62,h+.26,.34, 0,.45],
+    [0,1.08,h-.12,.58, .5,1.0],
+    [.34,.62,h+.24,.64, 1,.45],
+    [.02,.18,top-.16,.80, .5,.12],
+    [0,0,top,.46, .5,0]
+   ];
+   for(const [wA,dist,y,sh,uu,vv] of pts){
     pos.push(Math.sin(a+wA)*dist*r,y,Math.cos(a+wA)*dist*r);
-    c.copy(cDark).lerp(cMid,.28+.38*tier/8).lerp(cTip,sh*.62+.18*hash(n+7));
+    uv.push(uu,vv);
+    c.copy(cDark).lerp(cMid,.28+.38*tier/8).lerp(cTip,sh*.55+.16*hash(n+7));
     rgb.push(c.r,c.g,c.b);
    }
    idx.push(first,first+1,first+3,first+1,first+2,first+3,first,first+3,first+4,first+2,first+4,first+3);
@@ -2102,6 +2300,7 @@ const ch3SpruceCrownGeo=(()=>{
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
  g.setIndex(idx);g.computeVertexNormals();
  const nm=g.attributes.normal;
@@ -2111,7 +2310,7 @@ const ch3SpruceCrownGeo=(()=>{
  }
  return g;
 })();
-const ch3SpruceMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88,metalness:0,envMapIntensity:.12});
+const ch3SpruceMat=new T.MeshStandardMaterial({map:spruceBoughTex,vertexColors:true,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.88,metalness:0,envMapIntensity:.12});
 ch3SpruceMat.onBeforeCompile=shader=>{
  shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
  shader.vertexShader='uniform float uTime,originStation;varying float spH,spAhead;varying vec3 spP;\n'+shader.vertexShader
@@ -2124,20 +2323,65 @@ ch3SpruceMat.onBeforeCompile=shader=>{
   .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
    if(spAhead>164.){float cov=1.-smoothstep(164.,216.,spAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
   .replace('#include <color_fragment>',`#include <color_fragment>
-   // Procedural conifer needle micro-striations & bough-underside cavity darkening (eliminates smooth low-poly triangle look!)
-   float needleGrain=sin(spP.x*26.+spP.y*14.)*cos(spP.z*26.-spP.y*18.);
-   float needleTuft=sin(spP.x*9.5-spP.z*8.5+spP.y*6.2);
-   float innerAO=smoothstep(.25,1.65,length(spP.xz));
-   diffuseColor.rgb*=(.72+.28*innerAO)*(.90+.14*needleGrain+.10*needleTuft);`)
+   float innerAO=smoothstep(.25,1.75,length(spP.xz));
+   diffuseColor.rgb*=(.68+.32*innerAO);`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    vec3 vN=normalize(vViewPosition);
    float wetRim=pow(max(1e-4,1.-abs(dot(normal,vN))),2.6)*(.35+.65*spH);
    float upSky=smoothstep(.15,.90,normal.y);
    reflectedLight.indirectDiffuse+=diffuseColor.rgb*(vec3(.42,.60,.56)*wetRim+vec3(.16,.24,.24)*upSky);`);
 };
-ch3SpruceMat.customProgramCacheKey=()=>'ch3-nordic-spruce-v2';
+ch3SpruceMat.customProgramCacheKey=()=>'ch3-nordic-spruce-needle-v3';
 const ch3SpruceTrunks=new T.InstancedMesh(ch3SpruceTrunkGeo,stemMaterial,32);ch3SpruceTrunks.frustumCulled=false;ch3SpruceTrunks.castShadow=true;strip.add(ch3SpruceTrunks);
 const ch3SpruceCrowns=new T.InstancedMesh(ch3SpruceCrownGeo,ch3SpruceMat,32);ch3SpruceCrowns.frustumCulled=false;ch3SpruceCrowns.castShadow=ch3SpruceCrowns.receiveShadow=true;strip.add(ch3SpruceCrowns);
+
+// 4) Ch1 Windmill Valley Romantic Flowering Alpine Blossom Trees (Makoto Shinkai / Ghibli spring apple & sakura accents!)
+const blossomAtlas=brushTexture(512,512,(g,w,h)=>{
+ g.clearRect(0,0,w,h);g.scale(2,2);
+ // Soft spring leaf bed + rich clusters of 5-petal creamy-white & blush-pink blossoms
+ for(let i=0;i<36;i++){
+  const a=i*2.39996,r=18+Math.sqrt(i/36)*82,x=128+Math.cos(a)*r,y=124+Math.sin(a)*r*.92;
+  g.fillStyle=i%2?'#5b8c4e':'#78a85c';
+  g.beginPath();g.ellipse(x,y,14,7,a,0,tau);g.fill();
+ }
+ for(let i=0;i<68;i++){
+  const a=i*2.39996+.5,r=8+Math.sqrt(i/68)*94,cx=128+Math.cos(a)*r,cy=124+Math.sin(a)*r*.94;
+  const sc=7.5+hash(i*31)*7.5;
+  const pink=i%3===0?'#ffd6e0':i%2?'#fff2f5':'#ffffff';
+  for(let p=0;p<5;p++){
+   const pa=p*tau/5+hash(i*17);
+   g.fillStyle=pink;g.beginPath();g.ellipse(cx+Math.cos(pa)*sc*.72,cy+Math.sin(pa)*sc*.72,sc*.62,sc*.42,pa,0,tau);g.fill();
+  }
+  g.fillStyle='#f4b848';g.beginPath();g.arc(cx,cy,sc*.26,0,tau);g.fill();
+ }
+});
+blossomAtlas.anisotropy=R.capabilities.getMaxAnisotropy();
+const ch1BlossomCrownGeo=buildFluffyClusterGeo([
+ [.04,2.24,.02,.76],[-.62,1.98,.26,.62],[.58,2.08,-.24,.64],[.10,2.16,-.48,.58],
+ [-.22,1.76,-.14,.56],[.26,1.84,.32,.54],[.02,2.74,.04,.58]
+],['#d9b2be','#f7dfe6','#ffffff'],2.6,.35);
+const ch1BlossomMat=new T.MeshStandardMaterial({map:blossomAtlas,vertexColors:true,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.90,metalness:0,envMapIntensity:.22});
+ch1BlossomMat.onBeforeCompile=shader=>{
+ shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
+ shader.vertexShader='uniform float uTime,originStation;varying float blH,blAhead;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+   blH=clamp(position.y/2.8,0.,1.);
+   float st=originStation-instanceMatrix[3].z;
+   transformed.x+=sin(uTime*1.75+st*.11+instanceMatrix[3].x*.22)*.10*blH;`)
+  .replace('#include <project_vertex>','#include <project_vertex>\n blAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='varying float blH,blAhead;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+   if(blAhead>164.){float cov=1.-smoothstep(164.,216.,blAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   #if NUM_DIR_LIGHTS > 0
+   vec3 lD=directionalLights[0].direction,vN=normalize(vViewPosition);
+   float bLit=pow(max(1e-4,dot(vN,-normalize(lD+normal*.25))),2.2);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.65,.42,.48)*bLit*.62;
+   #endif`);
+};
+ch1BlossomMat.customProgramCacheKey=()=>'ch1-alpine-blossom-v1';
+const ch1BlossomTrunks=new T.InstancedMesh(saplingSkeletonGeo,stemMaterial,16);ch1BlossomTrunks.frustumCulled=false;ch1BlossomTrunks.castShadow=true;strip.add(ch1BlossomTrunks);
+const ch1BlossomCrowns=new T.InstancedMesh(ch1BlossomCrownGeo,ch1BlossomMat,16);ch1BlossomCrowns.frustumCulled=false;ch1BlossomCrowns.castShadow=ch1BlossomCrowns.receiveShadow=true;strip.add(ch1BlossomCrowns);
 
 function stockFieldBoundary(chunk){
  const origin=chunk*20,oakStation=48+Math.ceil((origin-36-48)/266)*266,x=center(oakStation)-12.2;
@@ -2264,7 +2508,7 @@ function stockFieldBoundary(chunk){
  saplingCrowns.count=sapCnt;saplingCrowns.instanceMatrix.needsUpdate=true;
 
  // Stock Three-World Signature Roadside Tree Species cleanly outside road, bridges, depots & stone walls!
- let cyCnt=0,mpCnt=0,spCnt=0;
+ let cyCnt=0,blCnt=0,mpCnt=0,spCnt=0;
  const sigStart=Math.floor((origin-20)/13)*13;
  for(let s=sigStart;s<origin+235;s+=13){
   if(Math.abs(mod(s-169+246,492)-246)<20)continue;
@@ -2273,10 +2517,16 @@ function stockFieldBoundary(chunk){
   const wallPh=mod(s-48+133,266)-133;
   if(side<0&&wallPh>=-35&&wallPh<=50&&off<9.8)continue;
   const chS=mod(s,2160),tx=center(s)+side*off,ty=surface(tx,s),yaw=hash(n+23)*tau;
-  if((chS<575||chS>=2115)&&cyCnt<22&&hash(n+31)>.26){
-   const sc=.86+hash(n+11)*.52;
-   put(ch1CypressTrunks,cyCnt,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
-   put(ch1CypressCrowns,cyCnt++,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
+  if((chS<575||chS>=2115)){
+   if(hash(n+31)>.38&&cyCnt<22){
+    const sc=.86+hash(n+11)*.52;
+    put(ch1CypressTrunks,cyCnt,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
+    put(ch1CypressCrowns,cyCnt++,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
+   }else if(blCnt<16&&hash(n+33)>.35){
+    const sc=1.22+hash(n+15)*.48;
+    put(ch1BlossomTrunks,blCnt,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
+    put(ch1BlossomCrowns,blCnt++,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
+   }
   }else if(chS>=605&&chS<1295&&mpCnt<24&&hash(n+37)>.18){
    const sc=.88+hash(n+13)*.44;
    put(ch2MapleTrunks,mpCnt,tx,ty-.06,origin-s,sc,sc,sc,0,yaw,0);
@@ -2295,6 +2545,8 @@ function stockFieldBoundary(chunk){
  }
  ch1CypressTrunks.count=cyCnt;ch1CypressTrunks.instanceMatrix.needsUpdate=true;
  ch1CypressCrowns.count=cyCnt;ch1CypressCrowns.instanceMatrix.needsUpdate=true;
+ ch1BlossomTrunks.count=blCnt;ch1BlossomTrunks.instanceMatrix.needsUpdate=true;
+ ch1BlossomCrowns.count=blCnt;ch1BlossomCrowns.instanceMatrix.needsUpdate=true;
  ch2MapleTrunks.count=mpCnt;ch2MapleTrunks.instanceMatrix.needsUpdate=true;
  ch2MapleCrowns.count=mpCnt;ch2MapleCrowns.instanceMatrix.needsUpdate=true;
  ch3SpruceTrunks.count=spCnt;ch3SpruceTrunks.instanceMatrix.needsUpdate=true;
@@ -3185,13 +3437,28 @@ function fieldPatch(cx,cz,rx,rz,cy,ry,plots,parent=estateRight,shiftX=0){
  }
 }
 fieldPatch(-29,-66,22,25,-4,12,[[-25,-55,10,3.8,'#acb763'],[-24,-59.9,11,3.8,'#c5ad63'],[-36,-58,7.5,5,'#93a853']],castleEstate,-6);
+// Scatter lush alpine hillside shrubs & wildflower carpets on the castle slope so no bare smooth turf shows under the viaduct!
+{
+ const hillShrubMat=new T.MeshStandardMaterial({map:shrubLeafTex,vertexColors:true,alphaTest:.30,alphaToCoverage:true,side:T.DoubleSide,roughness:.92});
+ const hillShrubs=new T.InstancedMesh(shrubGeo,hillShrubMat,46);
+ let hs=0;
+ for(let i=0;i<46;i++){
+  const ang=i*2.39996,rr=.22+.68*Math.sqrt(i/46);
+  const lx=-29+Math.cos(ang)*20*rr,lz=-66+Math.sin(ang)*23*rr;
+  const ly=terraceY(lx,lz,-29,-66,22,25,-4,12);
+  if(ly<1.2)continue;
+  const sc=.85+hash(i*47)*.95;
+  put(hillShrubs,hs++,lx-bankOffset-6,ly-.12,lz,sc*1.2,sc*.95,sc*1.2,0,hash(i*31)*tau,0);
+ }
+ hillShrubs.count=hs;hillShrubs.receiveShadow=true;castleEstate.add(hillShrubs);
+}
 fieldPatch(34,-77,27,30,-5,13,[[30,-58,9,4.3,'#b9a259'],[39,-58.4,7.2,5.6,'#97a457'],[38,-64,9,3.2,'#b7b064']],estateRight,0);
 
 // A second terrace climbs behind the orchard. All buildings sit beyond the widest road bend.
 {
  const hillX=58,hillZ=-117,rx=32,rz=34;
  const ground=(x,z)=>terraceY(x,z,hillX,hillZ,rx,rz,-4,27);
- part(estateRight,bluff,'#92b25b',hillX,-4,hillZ,rx,27,rz);
+ {const b3=new T.Mesh(bluff,rightBluffMat);b3.position.set(hillX,-4,hillZ);b3.scale.set(rx,27,rz);b3.receiveShadow=true;estateRight.add(b3);}
  fieldPatch(hillX-bankOffset,hillZ,rx,rz,-4,27,[[32,-92,7,3.3,'#b3a16c'],[38,-92,4.6,2.9,'#aab77a'],[59,-105,5.8,2.9,'#a5ad6a']],estateRight,0);
  // Low barns face the byway; the tall gabled farmhouse and its annex form a second cluster.
  const lots=[[48,-107,5.8,6.7,3.4,-.53],[58,-101,6.0,4.4,4.5,.36],[71,-103,5,8.6,2.9,-.84],
