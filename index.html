@@ -38,7 +38,7 @@ THE SOFTWARE. -->
 try { await boot(await import("three-local")); }
 catch(error){document.querySelector("#msg").textContent="启动失败，请使用支持 WebGL 2 的浏览器并开启图形加速。";console.error(error);}
 async function boot(T){
-const C={length:20,segments:14,width:7,drift:140,weather:240,cruise:26,fast:44,slow:12,radius:.43,cloudSteps:12,depth:34,nearCount:920,smallCount:425};
+const C={length:20,segments:14,width:7,drift:140,weather:240,cruise:35,fast:50,slow:14,radius:.43,cloudSteps:12,depth:34,nearCount:920,smallCount:425};
 const el=id=>document.getElementById(id), clamp=T.MathUtils.clamp, mod=T.MathUtils.euclideanModulo, tau=2*Math.PI;
 const ease=(rate,dt)=>1-Math.exp(-rate*dt);
 const hash=n=>{let a=Math.imul(n^(n>>>16),0x45d9f3b);a=Math.imul(a^(a>>>16),0x45d9f3b);return ((a^(a>>>16))>>>0)/4294967296};
@@ -248,15 +248,18 @@ function ridge(layer, baseZ, relief, colors) {
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(shades,3));g.setIndex(indices);g.computeVertexNormals();
   const rmat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
-  rmat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.70;\n #endif');};
+  valleyFarMats.push(rmat);
   land.add(new T.Mesh(g,rmat));
 }
+const valleyFarMats=[];
 // Replaced by the snow and exposed-rock relief in highlands.
 // ridge(0,-249,109,['#697f94','#95a7bc']);
 ridge(1,-318,38,['#70989b','#9bad91']);
 ridge(2,-286,18,['#6a994f','#a2b865']);
 // Distant misty valley floor seals the horizon beyond the road ribbon end so no raw sky gap appears under the road crest.
-part(land,box,'#8aa584',0,-2.35,-410,460,4.2,380);
+const farFloorMat=new T.MeshStandardMaterial({color:'#8aa584',roughness:.98});
+valleyFarMats.push(farFloorMat);
+const farFloorMesh=new T.Mesh(box,farFloorMat);farFloorMesh.position.set(0,-2.35,-410);farFloorMesh.scale.set(460,4.2,380);land.add(farFloorMesh);
 // Broad terraces support the mill and the tiled roofs above the travelling meadow.
 const bankOffset=17;
 const bluff=new T.SphereGeometry(1,32,14); 
@@ -529,6 +532,31 @@ const mountainU={
  mCliffNor:{value:cliffNor}
 };
 
+// Upgrade distant valley ridges & horizon floor (from valley.js) with full 3-world biome ecology (Ch1 Alpine Green -> Ch2 Crimson Autumn Hills -> Ch3 Icelandic Basalt)!
+for(const fm of valleyFarMats){
+ fm.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,mountainU);
+  shader.vertexShader='varying vec3 vfP;\n'+shader.vertexShader
+   .replace('#include <begin_vertex>','#include <begin_vertex>\n vfP=position;')
+   .replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.68;\n #endif');
+  shader.fragmentShader='varying vec3 vfP;\nuniform vec3 mChapter,mHorizon,mSkyCol;\nuniform float mDusk,mNight,mRain,mTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float patchN=.5+.5*sin(vfP.x*.045+sin(vfP.z*.038)*1.8)*cos(vfP.z*.042-vfP.x*.029);
+   float cShade=smoothstep(-.2,.85,sin(vfP.x*.022+mTime*.045)*cos(vfP.z*.018-mTime*.025))*(1.-mRain*.7)*(1.-mNight*.8);
+   if(mChapter.y>.005){
+    float l=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+    vec3 autHill=mix(vec3(.72,.28,.16),vec3(.92,.58,.22),patchN)*clamp(l*1.45,.45,1.25);
+    diffuseColor.rgb=mix(diffuseColor.rgb,autHill,mChapter.y*.88);
+   }
+   if(mChapter.z>.005){
+    float l=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+    vec3 iceHill=mix(vec3(.18,.22,.25),vec3(.28,.36,.28),patchN*.65)*clamp(l*1.35,.40,1.15);
+    diffuseColor.rgb=mix(diffuseColor.rgb,iceHill,mChapter.z*.92);
+   }
+   diffuseColor.rgb*=1.-cShade*.22;`);
+ };
+ fm.customProgramCacheKey=()=>'valley-far-3world';
+}
+
 // Shared Photogrammetry Triplanar + procedural Alpine mountain material with Hillaire/IQ aerial perspective, Mie sun glow & roving cloud shadows!
 function makeAlpineRangeMaterial(fogScale,hazeBoost,snowBias){
  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -592,21 +620,23 @@ function makeAlpineRangeMaterial(fogScale,hazeBoost,snowBias){
    float treeZone=smoothstep(0.,18.,elev)*(1.-smoothstep(42.,68.,elev))*(1.-snowMask);
    float pineStip=mN(alpWorld.xz*.58+vec2(elev*.20,0.));
 
-   vec3 rockDark=mix(vec3(.07,.12,.21),vec3(.05,.07,.10),mChapter.z);
-   vec3 rockMid=mix(vec3(.21,.29,.40),vec3(.13,.17,.21),mChapter.z);
-   vec3 rockLit=mix(vec3(.50,.54,.58),vec3(.34,.38,.42),mChapter.z);
+   vec3 rockDark=mix(vec3(.06,.11,.20),vec3(.04,.06,.09),mChapter.z);
+   vec3 rockMid=mix(vec3(.20,.28,.39),vec3(.12,.16,.20),mChapter.z);
+   vec3 rockLit=mix(vec3(.52,.56,.60),vec3(.36,.40,.44),mChapter.z);
    // Subtle mineral strata warmth from real photogrammetry scan (strongest in Ch2 Highland, restrained in Ch1 Alps, cool in Ch3 Iceland)
-   rockMid+=vec3(.06,.035,.01)*photoWarm*(.30+.45*mChapter.y)*(1.-mChapter.z*.80);
-   float rockTone=clamp(.16+.56*photoRelief+.24*f0+.18*fineCliff,0.,1.);
-   vec3 rockCol=mix(rockDark,mix(rockMid,rockLit,rockTone),clamp(.16+.44*ridgeCrag+.42*photoRelief,0.,1.));
-   // Lush emerald-pine in Ch1, warm cedar-olive in Ch2, Icelandic mossy-olive in Ch3
-   vec3 pineA=mix(vec3(.08,.18,.16),vec3(.12,.18,.10),mChapter.y+mChapter.z*.8);
-   vec3 pineB=mix(vec3(.18,.34,.22),vec3(.25,.31,.15),mChapter.y*.7+mChapter.z*.9);
+   rockMid+=vec3(.07,.035,.01)*photoWarm*(.30+.48*mChapter.y)*(1.-mChapter.z*.82);
+   float rockTone=clamp(.12+.62*photoRelief+.24*f0+.18*fineCliff,0.,1.);
+   vec3 rockCol=mix(rockDark,mix(rockMid,rockLit,rockTone),clamp(.14+.42*ridgeCrag+.46*photoRelief,0.,1.));
+   // Lush emerald-pine in Ch1, fiery autumn crimson/amber slopes in Ch2, Icelandic mossy-basalt in Ch3!
+   vec3 pineA=mix(vec3(.08,.18,.16),vec3(.42,.15,.12),mChapter.y);
+   pineA=mix(pineA,vec3(.11,.16,.13),mChapter.z);
+   vec3 pineB=mix(vec3(.18,.34,.22),vec3(.78,.42,.16),mChapter.y);
+   pineB=mix(pineB,vec3(.22,.28,.19),mChapter.z);
    vec3 pineCol=mix(pineA,pineB,pineStip);
-   vec3 baseAlb=mix(rockCol,pineCol,treeZone*(.82-.16*mChapter.z));
-   vec3 snowAlb=mix(vec3(.66,.80,.94),vec3(.96,.98,1.0),clamp(.32+.44*fineCliff+.28*photoRelief,0.,1.));
+   vec3 baseAlb=mix(rockCol,pineCol,treeZone*(.82-.18*mChapter.z));
+   vec3 snowAlb=mix(vec3(.64,.78,.94),vec3(.98,.99,1.0),clamp(.28+.44*fineCliff+.32*photoRelief,0.,1.));
    baseAlb=mix(baseAlb,snowAlb,snowMask);
-   vec3 microN=normalize(mix(cliffN,procN,snowMask*.58));
+   vec3 microN=normalize(mix(cliffN,procN,snowMask*.55));
 
    // Large-scale dynamic roving cloud shadows sweeping across distant Alpine peaks (BotW & Death Stranding scale!).
    vec2 cDrift=alpWorld.xz*vec2(.0068,.0052)+vec2(mTime*.018,-mTime*.009);
@@ -616,26 +646,26 @@ function makeAlpineRangeMaterial(fogScale,hazeBoost,snowBias){
    // High-definition sunlit cliff vs crisp deep cobalt shadow contrast + Glacier Ice SSS + Alpenglow!
    vec3 sDir=normalize(mSunDir);
    float ndl=dot(microN,sDir);
-   float sunAmt=smoothstep(-.08,.58,ndl)*(1.-mRain*.82)*(1.-cloudShade*.45);
-   vec3 shadowFill=mix(mix(vec3(.20,.36,.62),vec3(.18,.17,.42),mDusk),vec3(.07,.13,.24),mNight);
-   shadowFill=mix(shadowFill,vec3(.22,.28,.34),mRain*.76+mChapter.z*.24);
-   vec3 sunKey=mSunCol*mix(1.00,1.24,mDusk)*mix(1.,.48,mNight)*mix(1.,.88,mChapter.z);
+   float sunAmt=smoothstep(-.06,.56,ndl)*(1.-mRain*.80)*(1.-cloudShade*.48);
+   vec3 shadowFill=mix(mix(vec3(.17,.33,.60),vec3(.18,.16,.44),mDusk),vec3(.06,.12,.22),mNight);
+   shadowFill=mix(shadowFill,vec3(.19,.25,.31),mRain*.76+mChapter.z*.26);
+   vec3 sunKey=mSunCol*mix(1.06,1.28,mDusk)*mix(1.,.48,mNight)*mix(1.,.88,mChapter.z);
    float rimRidge=smoothstep(44.,140.,elev)*(1.-smoothstep(.26,.86,abs(ndl)));
-   float glowBoost=mDusk+mChapter.y*.42*(1.-mNight)*(1.-mRain);
-   vec3 alpenglow=vec3(1.18,.48,.22)*glowBoost*(snowMask*smoothstep(-.20,.56,ndl)*.58+rimRidge*.32)*(1.-mRain);
-   vec3 iceSSS=vec3(.12,.34,.50)*snowMask*(1.-sunAmt)*.26*(1.-mNight*.75);
-   vec3 lit=baseAlb*(shadowFill*(.40+.60*slopeFlat)+sunKey*sunAmt*.88)+alpenglow+iceSSS;
-   // Subtle backlit summit crest rim separating overlapping Alpine ridges crisply against sky!
-   float crestRim=pow(max(1e-4,1.-abs(dot(microN,viewV))),2.8)*smoothstep(38.,135.,elev)*(1.-mRain*.75)*(1.-mNight*.80);
-   lit+=mix(mSunCol,vec3(.90,.96,1.0),.45)*crestRim*.16*(.65+.55*mDusk);
-   lit+=snowMask*sunAmt*max(0.,fineGrain)*.07*(1.-mNight);
+   float glowBoost=mDusk+mChapter.y*.46*(1.-mNight)*(1.-mRain);
+   vec3 alpenglow=vec3(1.22,.50,.22)*glowBoost*(snowMask*smoothstep(-.20,.56,ndl)*.62+rimRidge*.34)*(1.-mRain);
+   vec3 iceSSS=vec3(.12,.34,.50)*snowMask*(1.-sunAmt)*.28*(1.-mNight*.75);
+   vec3 lit=baseAlb*(shadowFill*(.36+.64*slopeFlat)+sunKey*sunAmt*.94)+alpenglow+iceSSS;
+   // Crisp backlit summit crest rim separating overlapping Alpine ridges sharply against sky!
+   float crestRim=pow(max(1e-4,1.-abs(dot(microN,viewV))),2.8)*smoothstep(38.,135.,elev)*(1.-mRain*.72)*(1.-mNight*.78);
+   lit+=mix(mSunCol,vec3(.92,.97,1.0),.42)*crestRim*.20*(.68+.55*mDusk);
+   lit+=snowMask*sunAmt*max(0.,fineGrain)*.08*(1.-mNight);
 
-   // Ultra-clean restrained base valley mist strictly at low elevations (elev < 42 m) — upper cliffs & snow peaks stay 100% razor sharp!
+   // Ultra-clean restrained base valley mist strictly at low elevations (elev < 38 m) — upper cliffs & snow peaks stay 100% razor sharp!
    float sunDot=max(0.,dot(viewV,sDir));
    float gM=.56;
    float miePhase=(1.-gM*gM)/pow(max(1e-4,1.+gM*gM-2.*gM*sunDot),1.5);
-   float hFog=exp(-max(elev+10.,0.)*.048)*(1.-exp(-distM*.0018));
-   float baseMist=clamp(hFog*${hazeBoost}*(.56+.32*mChapter.z+.48*mRain),0.,.48);
+   float hFog=exp(-max(elev+10.,0.)*.052)*(1.-exp(-distM*.0017));
+   float baseMist=clamp(hFog*${hazeBoost}*(.48+.30*mChapter.z+.46*mRain),0.,.42);
    vec3 rayleighHaze=mix(mHorizon,mix(mSkyCol,mHorizon,.58),.35);
    vec3 chHaze=mix(rayleighHaze,mix(vec3(.52,.56,.74),vec3(.96,.62,.42),mDusk*.7),mChapter.y*.38);
    chHaze=mix(chHaze,vec3(.58,.66,.70),mChapter.z*.45*(1.-mNight*.7));
@@ -723,9 +753,19 @@ for(const [distance,base,range,dye] of [[-375,32,38,'#6a8d96'],[-332,18,30,'#5d8
    // Subtle ridge crest rim light separating foothill silhouettes cleanly from midground Alpine peaks!
    float ridgeCrest=smoothstep(18.,54.,shP.y)*(1.-mRain*.75)*(1.-mNight*.82);
    diffuseColor.rgb+=mix(mSunCol,vec3(.88,.96,1.),.42)*ridgeCrest*(.06+.08*mDusk);
-   // Subtle chapter harmony + soft valley base mist melting foothills seamlessly into distant Alps!
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.78,.86,.82),mChapter.z*.42);
-   float footMist=(1.-smoothstep(-4.,34.,shP.y))*(.30+.28*mChapter.z+.24*mRain);
+   // Three-World Distant Foothill Ecology: Ch1 Alpine pine-green -> Ch2 Tsushima crimson/amber autumn slopes -> Ch3 Icelandic dark basalt ridges!
+   if(mChapter.y>.005){
+    float fLum=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+    float autP=.5+.5*sin(shP.x*.04+shP.z*.03);
+    vec3 autSlope=mix(vec3(.62,.24,.18),vec3(.86,.52,.22),autP)*clamp(fLum*1.45,.45,1.25);
+    diffuseColor.rgb=mix(diffuseColor.rgb,autSlope,mChapter.y*.82);
+   }
+   if(mChapter.z>.005){
+    float fLum=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+    vec3 iceSlope=mix(vec3(.14,.18,.22),vec3(.24,.30,.28),clamp(rockTex*1.5,0.,1.))*clamp(fLum*1.35,.38,1.15);
+    diffuseColor.rgb=mix(diffuseColor.rgb,iceSlope,mChapter.z*.88);
+   }
+   float footMist=(1.-smoothstep(-4.,32.,shP.y))*(.26+.28*mChapter.z+.24*mRain);
    vec3 fTint=mix(mHorizon,mix(mHorizon,vec3(.92,.62,.42),.38),mDusk);
    fTint=mix(fTint,mSkyCol*.52,mNight*.7);
    diffuseColor.rgb=mix(diffuseColor.rgb,fTint,clamp(footMist,0.,.58));`);
@@ -758,8 +798,16 @@ for(const [distance,base,range,dye] of [[-375,32,38,'#6a8d96'],[-332,18,30,'#5d8
    float cShade=smoothstep(-.2,.85,sin(spW.x*.022+mTime*.045)*cos(spW.z*.018-mTime*.025))*(1.-mRain*.7)*(1.-mNight*.8);
    diffuseColor.rgb*=mix(vec3(.92,.97,1.0),vec3(1.06,1.04,.94),spTop)*(1.-cShade*.24);
    diffuseColor.rgb+=mSunCol*smoothstep(.58,1.,spTop)*(.05+.07*mDusk)*(1.-mRain*.8)*(1.-mNight*.85);
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.78,.84,.82),mChapter.z*.45);
-   float aerial=clamp(.24+(1.-smoothstep(4.,34.,spW.y))*.18+(1.-spTop)*.14+.14*mChapter.z+.18*mRain,0.,.56);
+   // Three-World Distant Forest Canopies: Ch1 spruce-green -> Ch2 fiery autumn red/gold ridges -> Ch3 dark subarctic pine!
+   if(mChapter.y>.005){
+    float spP=.5+.5*sin(spW.x*.09+spW.z*.07);
+    vec3 spAut=mix(vec3(.68,.20,.14),vec3(.88,.54,.18),spP);
+    diffuseColor.rgb=mix(diffuseColor.rgb,spAut*(.78+.32*spTop),mChapter.y*.86);
+   }
+   if(mChapter.z>.005){
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.21,.22)*(.75+.35*spTop),mChapter.z*.82);
+   }
+   float aerial=clamp(.22+(1.-smoothstep(4.,32.,spW.y))*.18+(1.-spTop)*.14+.14*mChapter.z+.18*mRain,0.,.52);
    vec3 hazeC=mix(mix(mHorizon,mSkyCol,.28),mix(mHorizon,vec3(.92,.62,.42),.44),mDusk);
    hazeC=mix(hazeC,mSkyCol*.55,mNight*.72);
    diffuseColor.rgb=mix(diffuseColor.rgb,hazeC,aerial);`);
@@ -2061,7 +2109,9 @@ posts.material.onBeforeCompile=shader=>{
    diffuseColor.rgb=mix(diffuseColor.rgb,ch2P,chapterMix.y*.85);
   }
   if(chapterMix.z>.01){
-   vec3 ch3P=mix(vec3(.24,.28,.31),vec3(.46,.52,.55),smoothstep(.12,.38,fpL.y));
+   float capGlow=smoothstep(.34,.42,fpL.y);
+   vec3 ch3P=mix(vec3(.24,.28,.31),vec3(.46,.52,.55),smoothstep(.12,.34,fpL.y));
+   ch3P=mix(ch3P,vec3(.18,.92,1.15),capGlow*.85);
    diffuseColor.rgb=mix(diffuseColor.rgb,ch3P,chapterMix.z*.92);
   }`);
 };
@@ -5394,18 +5444,19 @@ const butterflies=new T.Mesh(bflyGeo,new T.ShaderMaterial({uniforms:bflyU,transp
 }));
 butterflies.frustumCulled=false;butterflies.raycast=()=>{};fxGroup.add(butterflies);
 
-// Soft warm exhaust heat-puffs gently curling from the motorcycle's brushed-chrome muffler nozzle!
-const exCount=12,exGeo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
+// Symmetric dual high-mount exhaust heat-puffs curling simultaneously from both heat-blued titanium canisters!
+const exCount=20,exGeo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
 exGeo.setAttribute('seeds',new T.InstancedBufferAttribute(Float32Array.from({length:exCount*4},(_,i)=>hash(i*47+6301)),4));
 exGeo.instanceCount=exCount;
-const exU={t:U(0),origin:U(new T.Vector3()),speed:U(26),vis:U(.22),tint:U(new T.Color('#e6dfd2'))};
+const exU={t:U(0),origin:U(new T.Vector3()),originL:U(new T.Vector3()),speed:U(35),vis:U(.22),tint:U(new T.Color('#e6dfd2'))};
 const exhaustPuffs=new T.Mesh(exGeo,new T.ShaderMaterial({uniforms:exU,transparent:true,depthWrite:false,side:T.DoubleSide,
- vertexShader:`attribute vec4 seeds;uniform float t,speed;uniform vec3 origin;varying vec2 st;varying float age;
+ vertexShader:`attribute vec4 seeds;uniform float t,speed;uniform vec3 origin,originL;varying vec2 st;varying float age;
  void main(){
-  st=uv;age=fract(t*(1.45+speed*.04)+seeds.x);
-  vec3 p=origin+vec3((seeds.y-.5)*.14*age+.04*sin(t*5.+seeds.z*9.)*age,age*(.14+.16*seeds.z),age*(.65+speed*.045));
+  st=uv;age=fract(t*(1.55+speed*.045)+seeds.x);
+  vec3 src=mix(originL,origin,step(.5,seeds.w));
+  vec3 p=src+vec3((seeds.y-.5)*.14*age+.04*sin(t*5.+seeds.z*9.)*age,age*(.16+.16*seeds.z),age*(.68+speed*.048));
   vec4 eye=viewMatrix*vec4(p,1.);
-  float sz=.065+.22*age;
+  float sz=.062+.21*age;
   eye.xy+=position.xy*sz;
   gl_Position=projectionMatrix*eye;
  }`,
@@ -5525,7 +5576,10 @@ function rainFrame(){
  const bflyVis=(1.-T.MathUtils.smoothstep(weather.rain,0,.25))*(1.-T.MathUtils.smoothstep(weather.night,0,.35));
  bflyU.vis.value=bflyVis;butterflies.visible=bflyVis>.02;
  fxPos.set(.300,.636,1.21).applyMatrix4(bike.matrixWorld);
- exU.origin.value.copy(fxPos);exU.t.value=state.time;exU.speed.value=state.speed;
+ exU.origin.value.copy(fxPos);
+ fxPosB.set(-.300,.636,1.21).applyMatrix4(bike.matrixWorld);
+ exU.originL.value.copy(fxPosB);
+ exU.t.value=state.time;exU.speed.value=state.speed;
  exU.vis.value=(.12+clamp((state.accel||0)/18,0,.14)+weather.night*.08)*(1.-weather.rain*.35);
  exU.tint.value.setHex(0xebe3d4).lerp(smokeNightCol,weather.night*.75);
  if(burstAge<1.05){burstAge+=.016;burstU.age.value=burstAge;burstU.origin.value.x=bike.position.x;stampBurst.visible=burstAge<1.02;}else stampBurst.visible=false;
@@ -5758,8 +5812,8 @@ function captureValleyLight(){
 }
 const valleyLight=captureValleyLight();
 const lensU={dayDepth:U(valleyLight.targets[0].depthTexture),lateDepth:U(valleyLight.targets[1].depthTexture),dayLightMatrix:U(valleyLight.projections[0]),lateLightMatrix:U(valleyLight.projections[1]),landOffset:U(castleEstate.position),depthRange:U(new T.Vector2(cam.near,cam.far)),unproject:shared.invP,projMat:U(cam.projectionMatrix),eyeWorld:shared.worldM,lightingTime:grassClock,sunDirection:shared.dir,horizon:shared.skyC,chapterMix:mountainU.mChapter,
- duskLevel:skyUniforms.dusk,nightLevel:skyUniforms.night,stormLevel:skyUniforms.rainCover,base:U(sceneRT.texture),cloud:U(cloudRT.texture),depthTex:U(sceneRT.depthTexture),bloomTex:U(bloomRTa.texture),bloomTightTex:U(bloomRTc.texture),shaftTex:U(shaftRT.texture),dropTex:U(dropRT.texture),bloomStrength:U(.17),shaftColor:U(new T.Color('#ffb56b')),sunUv:shaftU.sunUv,flarePow:U(0),bikePos:U(new T.Vector3()),basePixel:U(new T.Vector2(1/1280,1/720)),anchor:U(new T.Vector2(.5,.5)),aspect:U(1),curve:U(0),pixel:U(new T.Vector2())};
-const resolve=new T.ShaderMaterial({uniforms:lensU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D base,cloud,depthTex,bloomTex,bloomTightTex,shaftTex,dropTex;uniform vec2 anchor,pixel,basePixel,sunUv;uniform float aspect,curve,bloomStrength,flarePow;
+ duskLevel:skyUniforms.dusk,nightLevel:skyUniforms.night,stormLevel:skyUniforms.rainCover,base:U(sceneRT.texture),cloud:U(cloudRT.texture),depthTex:U(sceneRT.depthTexture),bloomTex:U(bloomRTa.texture),bloomTightTex:U(bloomRTc.texture),shaftTex:U(shaftRT.texture),dropTex:U(dropRT.texture),bloomStrength:U(.17),shaftColor:U(new T.Color('#ffb56b')),sunUv:shaftU.sunUv,flarePow:U(0),speedRush:U(0),bikePos:U(new T.Vector3()),basePixel:U(new T.Vector2(1/1280,1/720)),anchor:U(new T.Vector2(.5,.5)),aspect:U(1),curve:U(0),pixel:U(new T.Vector2())};
+const resolve=new T.ShaderMaterial({uniforms:lensU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D base,cloud,depthTex,bloomTex,bloomTightTex,shaftTex,dropTex;uniform vec2 anchor,pixel,basePixel,sunUv;uniform float aspect,curve,bloomStrength,flarePow,speedRush;
 uniform vec2 depthRange;uniform mat4 unproject,projMat,eyeWorld;uniform vec3 sunDirection,horizon,shaftColor,chapterMix;
 uniform float lightingTime,duskLevel,nightLevel,stormLevel;
 // Linear camera depth preserves distant ridges where hardware depth values nearly coincide.
@@ -5936,6 +5990,14 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
  float outLuma=dot(outCol,vec3(.2126,.7152,.0722));
  float satBoost=1.+(.145-.055*chapterMix.z)*(1.-nightLevel*.65-stormLevel*.55);
  outCol=max(vec3(0.),mix(vec3(outLuma),outCol,satBoost));
+ // Crisp high-speed peripheral rush wind-streaks when throttling/sprinting > 140 km/h (keeps center crystal clear!)
+ if(speedRush>.01){
+  vec2 spP=(uv0-.5)*vec2(aspect,1.);
+  float spR=length(spP),spAng=atan(spP.y,spP.x);
+  float rayN=sin(spAng*42.+floor(lightingTime*28.)*.7)*sin(spAng*19.-floor(lightingTime*19.)*1.1);
+  float rushMask=smoothstep(.48,.96,spR)*smoothstep(.58,.96,rayN)*speedRush;
+  outCol+=mix(vec3(.92,.96,1.),vec3(1.,.86,.62),duskLevel+chapterMix.y*.45)*rushMask*.22;
+ }
  // Restrained cinematic edge vignette + 10-bit-style triangular IGN anti-banding dither for silky sky gradients.
  vec2 vp=(uv0-.5)*vec2(aspect*.58,1.);
  float vig=1.-smoothstep(.42,1.12,length(vp))*(.09+.06*nightLevel+.04*duskLevel);
@@ -5973,6 +6035,7 @@ function renderPost(width){
  const rayPow=(weather.dusk*.76+(1.-weather.dusk-weather.night-weather.rain)*(.34+ch.y*.22+ch.z*.10)+weather.night*.16)*(1.-weather.rain*.78)*forwardVis;
  shaftU.strength.value=Math.max(0,rayPow);
  lensU.flarePow.value=Math.max(0,(weather.dusk*.92+(1.-weather.dusk-weather.night-weather.rain)*.42)*(1.-weather.rain*.92)*(1.-weather.night*.90)*forwardVis);
+ lensU.speedRush.value=clamp((state.speed-39)/19,0,1);
  lensU.shaftColor.value.setHex(0xfff1d4).lerp(shaftDuskCol,clamp(weather.dusk*.88+ch.y*.32*(1.-weather.night),0.,1.)).lerp(dayFill,ch.z*.42*(1.-weather.dusk)*(1.-weather.night)).lerp(shaftNightCol,weather.night*.9);
  quad.material=godRayMat;R.setRenderTarget(shaftRT);R.render(screen,ortho);
  // Dual-scale optical bloom pyramid: 1/2-res tight inner glow (bloomRTc) + 1/4-res wide cinema halo (bloomRTa).
@@ -6022,20 +6085,27 @@ strip.children[0].material.onBeforeCompile=shader=>{
  float sprouts=tussock*smoothstep(.18,.42,chip);
  diffuseColor.rgb*=mix(vec3(.98,.99,.97),vec3(1.18,1.14,1.07),scuff);
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.90,.52),sprouts*.76);
- // Three-World Dynamic Road Surface Skinning: Ch1 golden alpine dirt -> Ch2 ancient flagstone slate trail -> Ch3 dark Icelandic volcanic basalt gravel!
+ // Three-World Dynamic Road Surface Skinning: Ch1 golden alpine dirt -> Ch2 mossy flagstone slate with fallen maple petals -> Ch3 dark Icelandic volcanic basalt with subtle Bridges guide-stripe!
  if(chapterMix.y>.01){
   vec2 flagUV=vec2(u*5.4,z*.62);flagUV.x+=.5*mod(floor(flagUV.y),2.);
   vec2 fg=fract(flagUV),fe=min(fg,1.-fg);
-  float fJoint=1.-smoothstep(.02,.07,min(fe.x,fe.y));
+  float fJoint=1.-smoothstep(.02,.075,min(fe.x,fe.y));
   float centerBand=smoothstep(.08,.28,edge);
-  vec3 ch2Slate=vec3(.56,.54,.50)*(.88+.22*chip)*(1.-.26*fJoint*centerBand);
-  diffuseColor.rgb=mix(diffuseColor.rgb,ch2Slate,chapterMix.y*.58);
+  vec2 mpUv=vec2(u*24.,z*3.8);vec2 mpId=floor(mpUv),mpF=fract(mpUv)-.5;
+  float mpRnd=fract(sin(dot(mpId,vec2(127.1,311.7)))*43758.5453);
+  float mapleDot=step(.84,mpRnd)*(1.-smoothstep(.08,.24,length(mpF+(vec2(fract(mpRnd*13.7),fract(mpRnd*29.3))-.5)*.35)))*(1.-smoothstep(.04,.30,edge));
+  vec3 ch2Slate=vec3(.56,.54,.50)*(.86+.24*chip);
+  ch2Slate=mix(ch2Slate,vec3(.28,.34,.22),fJoint*centerBand*.52);
+  ch2Slate=mix(ch2Slate,vec3(.78,.22,.14),mapleDot*.72);
+  diffuseColor.rgb=mix(diffuseColor.rgb,ch2Slate,chapterMix.y*.66);
  }
  if(chapterMix.z>.01){
   float basaltGrain=dot(mix(grit,gravel,.48),vec3(.28,.54,.18));
-  float mineral=sin(u*185.+z*29.)*cos(z*37.-u*113.)*.055;
-  vec3 ch3Basalt=vec3(.20,.23,.26)*(.68+.62*basaltGrain+mineral)*mix(vec3(1.),vec3(1.26,1.28,1.32),scuff*.78);
-  diffuseColor.rgb=mix(diffuseColor.rgb,ch3Basalt,chapterMix.z*.86);
+  float mineral=sin(u*185.+z*29.)*cos(z*37.-u*113.)*.065;
+  float edgeLine=smoothstep(.09,.11,edge)*(1.-smoothstep(.115,.135,edge))*step(.35,fract(z*.16));
+  vec3 ch3Basalt=vec3(.19,.22,.25)*(.66+.64*basaltGrain+mineral)*mix(vec3(1.),vec3(1.28,1.30,1.34),scuff*.78);
+  ch3Basalt=mix(ch3Basalt,vec3(.32,.78,.92),edgeLine*.42);
+  diffuseColor.rgb=mix(diffuseColor.rgb,ch3Basalt,chapterMix.z*.88);
  }
  diffuseColor.rgb*=(1.-.25*roadRain-.25*pool)*mix(vec3(1.),vec3(.76,.90,1.03),roadRain);`)
  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -6509,34 +6579,34 @@ for(const b of document.querySelectorAll("[data-key]")){b.onpointerdown=e=>{if(t
 document.body.classList.toggle("touch",matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0);
 function update(dt){const s=state;let dir=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"));
 const braking=keys.has("s")||keys.has("arrowdown"),sprint=keys.has("shift"),gas=keys.has("w")||keys.has("arrowup");
-let v=braking?C.slow:sprint?(C.fast+4):gas?C.fast:C.cruise;
-const accelRate=braking?3.4:sprint?2.35:gas?1.95:1.55;
+let v=braking?C.slow:sprint?(C.fast+8):gas?C.fast:C.cruise;
+const accelRate=braking?4.2:sprint?3.1:gas?2.55:1.95;
 let old=s.speed;s.speed=mix(old,v,ease(accelRate,dt));
 const safeDt=Math.max(dt,.001);
-s.accel=clamp((s.speed-old)/safeDt,-28,22);
+s.accel=clamp((s.speed-old)/safeDt,-32,26);
 s.brake=mix(s.brake,braking?1:0,ease(10,dt));
 // Smooth pitch squat under throttle & nose-dive under braking.
-const targetPitch=clamp(s.accel*.0032,-0.052,0.038);
+const targetPitch=clamp(s.accel*.0030,-0.052,0.038);
 s.pitchBike=mix(s.pitchBike,targetPitch,ease(8.5,dt));
 s.distance+=v*dt+(old-v)*(1-Math.exp(-accelRate*dt))/accelRate;s.time+=dt;
-// Spring-damped lateral momentum + soft gravel-verge cushion + natural curve-aware banking.
-const speedGrip=.88+.24*clamp((s.speed-12)/34,0,1);
-s.steer=mix(s.steer,dir,ease(12,dt));
-const vergePush=Math.abs(s.lane)>2.55?-Math.sign(s.lane)*(Math.abs(s.lane)-2.55)*9.5:0;
-s.laneVel+=(s.steer*29*speedGrip+vergePush-s.laneVel*5.4)*dt;
-s.laneVel=clamp(s.laneVel,-6.4,6.4);
+// Crisp, responsive high-speed lateral carving + soft gravel-verge cushion + exhilarating curve banking!
+const speedGrip=.92+.28*clamp((s.speed-14)/40,0,1);
+s.steer=mix(s.steer,dir,ease(14,dt));
+const vergePush=Math.abs(s.lane)>2.55?-Math.sign(s.lane)*(Math.abs(s.lane)-2.55)*10.5:0;
+s.laneVel+=(s.steer*35*speedGrip+vergePush-s.laneVel*5.8)*dt;
+s.laneVel=clamp(s.laneVel,-7.8,7.8);
 s.lane=clamp(s.lane+s.laneVel*dt,-2.92,2.92);
 if(Math.abs(s.lane)>=2.919&&Math.sign(s.laneVel)===Math.sign(s.lane))s.laneVel*=-.15;
 const curv=(slope(s.distance+8)-slope(s.distance-8))/16;
-const curveBank=clamp(-curv*s.speed*.34,-.13,.13);
-const targetRoll=clamp(-s.laneVel*.068+curveBank,-.42,.42);
-s.roll=mix(s.roll,targetRoll,ease(8.5,dt));
+const curveBank=clamp(-curv*s.speed*.30,-.15,.15);
+const targetRoll=clamp(-s.laneVel*.062+curveBank,-.44,.44);
+s.roll=mix(s.roll,targetRoll,ease(9.5,dt));
 stampKick*=Math.exp(-5.5*dt);
 changeLens((Number(keys.has("e"))-Number(keys.has("q")))*dt*.86);s.w=mix(s.w,s.target,ease(8,dt));if(Math.abs(s.target-s.w)<.0001)s.w=s.target;
 if(!pointers.size){const decay=Math.exp(-5.2*dt);s.yaw*=decay;s.pitch*=decay;if(Math.abs(s.yaw)+Math.abs(s.pitch)<.0005){s.yaw=0;s.pitch=0;}}
 if(touring){tourTime+=dt;if(tourTime>=15)setTour(false);}else if(tourExit>=0){tourExit+=dt;if(tourExit>=.65)tourExit=-1;}
-if(s.distance>=s.next){let hit=Math.abs(s.lane-sealLane())<1.08;if(!touring&&tourExit<0){if(hit){s.score++;s.streak++;stampKick=1;triggerStampBurst();if(typeof triggerOdradekPulse==='function')triggerOdradekPulse(true);const tEl=el("toast");tEl.textContent=s.streak>1?"已盖邮戳 +1 · 连击 ×"+s.streak:"已盖邮戳　+1";tEl.classList.remove("pop");void tEl.offsetWidth;tEl.classList.add("pop");}else{s.streak=0;el("toast").textContent="错过邮标";}sound.stamp(hit,s.streak);noticeUntil=s.time+1.4;}s.next+=95;}}
-function sealLane(){return (Math.floor((state.next-65)/95)%2===0?-1:1)*1.65;}
+if(s.distance>=s.next){let hit=Math.abs(s.lane-sealLane())<1.16;if(!touring&&tourExit<0){if(hit){s.score++;s.streak++;stampKick=1;triggerStampBurst();if(typeof triggerOdradekPulse==='function')triggerOdradekPulse(true);const tEl=el("toast");tEl.textContent=s.streak>1?"已盖邮戳 +1 · 连击 ×"+s.streak:"已盖邮戳　+1";tEl.classList.remove("pop");void tEl.offsetWidth;tEl.classList.add("pop");}else{s.streak=0;el("toast").textContent="错过邮标";}sound.stamp(hit,s.streak);noticeUntil=s.time+1.4;}s.next+=72;}}
+function sealLane(){return (Math.floor((state.next-65)/72)%2===0?-1:1)*1.65;}
 function shift(now,prev,val,reset){dustU[prev].value=reset?val:dustU[now].value;dustU[now].value=val;}
 function draw(dt,reset=false){const s=state,c=Math.floor(s.distance/20);if(c!==chunkId){restock(c);chunkId=c;}strip.position.z=mod(s.distance,20);showWaypoints(strip.position.z);
 // 2160 m 3-Chapter Grand Tour: (1) Windmill & Gothic Citadel -> (2) Roman Stone Aqueduct & Pine Campanile -> (3) Cliff Lighthouse & Turquoise Lake Village.
@@ -6655,7 +6725,7 @@ aim.set(center(s.distance+10)+s.lane-1.40,1.93,-10);aim.lerp(target,Math.min(1,M
  baseCam.y=mix(baseCam.y,Math.min(baseCam.y,3.65),approach);
  reset=reset||resetTrail;resetTrail=false;
  const dynZoom=reset?0:(stampKick*1.8+clamp((s.accel||0)*.14,-1.4,2.2));
- cam.position.copy(baseCam);cam.lookAt(aim);cam.fov=62-29*vista+8.5*clamp((s.speed-26)/20,0,1)+dynZoom;cam.updateProjectionMatrix();cam.updateMatrixWorld();anchor.copy(target).project(cam);const ax=anchor.x,ay=anchor.y;
+ cam.position.copy(baseCam);cam.lookAt(aim);cam.fov=62-29*vista+11.5*clamp((s.speed-32)/26,0,1)+dynZoom;cam.updateProjectionMatrix();cam.updateMatrixWorld();anchor.copy(target).project(cam);const ax=anchor.x,ay=anchor.y;
 const tourLens=touring?1-T.MathUtils.smoothstep(tourTime,0,1):tourExit>=0?T.MathUtils.smoothstep(tourExit,0,.65):1;
 const width=s.w*tourLens,spread=1+.72*width,curve=.30*width*width;cam.position.sub(target).multiplyScalar(1/spread).add(target);cam.position.y=Math.max(.60,cam.position.y);cam.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(cam.fov*.5))*spread*(1+curve)));cam.updateProjectionMatrix();cam.updateMatrixWorld();tempV.copy(target).project(cam);cam.projectionMatrix.elements[8]+=tempV.x-ax;cam.projectionMatrix.elements[9]+=tempV.y-ay;cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();lensU.anchor.value.set(ax*.5+.5,ay*.5+.5);lensU.curve.value=curve;
 sky.position.copy(cam.position);dustU.prior.value.copy(previousPV);previousPV.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);if(reset)dustU.prior.value.copy(previousPV);
