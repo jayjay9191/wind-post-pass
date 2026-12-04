@@ -44,14 +44,14 @@ const center=s=>12.3*Math.sin(s/66)+6.2*Math.sin(s/39);
 const slope=s=>12.3/66*Math.cos(s/66)+6.2/39*Math.cos(s/39);
 function height(x,s){const edge=Math.abs(x-center(s));const rise=Math.min(Math.max(0,edge-7),14.5),drop=T.MathUtils.smoothstep(edge,26,56);return Math.max(0,Math.min(1,(edge-3.5)/5))*(.24+.12*Math.sin(s*.065+x)+rise*(.18+.09*Math.sin(s*.035+x*.09)))*(1-.82*drop)-2.4*drop;}
 const canvas=el("world"), R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
-R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=T.SRGBColorSpace;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.AgXToneMapping;R.toneMappingExposure=1.12;R.outputColorSpace=T.SRGBColorSpace;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.1,1080), land=new T.Group(), castleEstate=new T.Group(), millEstate=new T.Group(), estateRight=new T.Group();
 estateRight.position.x=5;millEstate.add(estateRight);scene.add(land,castleEstate,millEstate);
 const vec=()=>new T.Vector3(), V=(x,y,z)=>new T.Vector3(x,y,z), col=n=>new T.Color(n);
 const box=new T.BoxGeometry(1,1,1),cone=new T.ConeGeometry(1,1,8),rock=new T.IcosahedronGeometry(1,0),cyl=new T.CylinderGeometry(1,1,1,12);
 const paint=new Map();function material(color){if(!paint.has(color))paint.set(color,new T.MeshStandardMaterial({color,roughness:.91}));return paint.get(color);}
 function part(parent,g,color,x,y,z,sx,sy,sz){const m=new T.Mesh(g,material(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
-const hemi=new T.HemisphereLight(0xbfe4ff,0xa3ac70,.85),sun=new T.DirectionalLight(0xffedd2,2.6);scene.add(hemi,sun,sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:23,bottom:-23,near:1,far:130});sun.shadow.camera.updateProjectionMatrix();const shadowRes=matchMedia('(pointer:coarse)').matches?1024:4096;sun.shadow.mapSize.set(shadowRes,shadowRes);sun.shadow.normalBias=.024;sun.shadow.bias=-.00014;
+const hemi=new T.HemisphereLight(0xbfe4ff,0xa3ac70,.85),sun=new T.DirectionalLight(0xffedd2,2.6);scene.add(hemi,sun,sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-34,right:34,top:56,bottom:-18,near:1,far:175});sun.shadow.camera.updateProjectionMatrix();const shadowRes=matchMedia('(pointer:coarse)').matches?1024:4096;sun.shadow.mapSize.set(shadowRes,shadowRes);sun.shadow.normalBias=.028;sun.shadow.bias=-.00018;
 scene.fog=new T.FogExp2(0xa7c6c4,.004);
 part(land,box,"#81a753",0,-7,-230,680,8,760);
 const fort=new T.Group();castleEstate.add(fort);fort.position.set(-74,0,-217);
@@ -466,7 +466,7 @@ function ridgedNoise(x,y){
  return a*a*.58+b*b*.29+c*c*.13;
 }
 
-// Live atmospheric uniforms shared by all 3D Alpine mountain ranges (updated every frame in effects.js -> atmosphere()).
+// Live atmospheric uniforms shared by all 3D Alpine mountain ranges, distant treelines & valley mist ribbons!
 const mountainU={
  mSunDir:{value:V(-.77,.72,.51)},
  mSunCol:{value:col('#ffedcf')},
@@ -474,29 +474,34 @@ const mountainU={
  mHorizon:{value:col('#bcd8e9')},
  mDusk:{value:0},
  mNight:{value:0},
- mRain:{value:0}
+ mRain:{value:0},
+ mTime:grassClock,
+ // Smooth 3-world chapter weights: x = Ch1 Ghibli Alpine, y = Ch2 Ghost of Tsushima Highland, z = Ch3 Death Stranding Iceland
+ mChapter:{value:new T.Vector3(1,0,0)}
 };
 
-// Shared infinite-resolution procedural Alpine mountain material (zero low-res 2D bitmap blur at any screen resolution!).
+// Shared infinite-resolution procedural Alpine mountain material with Hillaire/IQ aerial perspective, Mie sun glow & roving cloud shadows!
 function makeAlpineRangeMaterial(fogScale,hazeBoost,snowBias){
  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,mountainU);
-  shader.vertexShader='varying vec3 alpWorld;varying vec3 alpNorm;\n'+shader.vertexShader
-   .replace('#include <begin_vertex>','#include <begin_vertex>\n alpWorld=position;alpNorm=normalize(normal);')
+  shader.vertexShader='varying vec3 alpWorld;varying vec3 alpNorm;varying vec3 alpWPos;\n'+shader.vertexShader
+   .replace('#include <begin_vertex>','#include <begin_vertex>\n alpWorld=position;alpNorm=normalize(normal);alpWPos=(modelMatrix*vec4(position,1.)).xyz;')
    .replace('#include <fog_vertex>',`#include <fog_vertex>
    #ifdef USE_FOG
    vFogDepth*=${fogScale};
    #endif`);
-  shader.fragmentShader=`varying vec3 alpWorld;varying vec3 alpNorm;
-  uniform vec3 mSunDir,mSunCol,mSkyCol,mHorizon;
-  uniform float mDusk,mNight,mRain;
+  shader.fragmentShader=`varying vec3 alpWorld;varying vec3 alpNorm;varying vec3 alpWPos;
+  uniform vec3 mSunDir,mSunCol,mSkyCol,mHorizon,mChapter;
+  uniform float mDusk,mNight,mRain,mTime;
   float mH(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
   float mN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mH(i),mH(i+vec2(1.,0.)),f.x),mix(mH(i+vec2(0.,1.)),mH(i+vec2(1.,1.)),f.x),f.y);}
   float mFbm(vec2 p){return mN(p)*.52+mN(p*2.07+vec2(17.3,9.1))*.28+mN(p*4.19+vec2(3.7,29.4))*.13+mN(p*8.41+vec2(41.2,11.8))*.07;}
   `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec3 nrm=normalize(alpNorm);
-   // 3D diagonal granite fault-strata & ridged crag micro-normals (ZERO horizontal contour rings, 100% razor sharp at 4K!).
+   vec3 viewV=normalize(alpWPos-cameraPosition);
+   float distM=length(alpWPos-cameraPosition);
+   // 3D diagonal granite fault-strata & ridged crag micro-normals (razor sharp at 4K!).
    vec2 wpA=vec2(alpWorld.x*.019+alpWorld.y*.014,alpWorld.z*.019-alpWorld.y*.011);
    vec2 wpB=vec2(alpWorld.x*.052-alpWorld.y*.031,alpWorld.z*.052+alpWorld.y*.024);
    float f0=mFbm(wpA);
@@ -507,45 +512,64 @@ function makeAlpineRangeMaterial(fogScale,hazeBoost,snowBias){
    float fineGrain=mN(alpWorld.xz*.18+vec2(alpWorld.y*.13,-alpWorld.y*.09))*2.-1.;
    vec3 microN=normalize(nrm+vec3(-fx*4.6+rx*1.4+fineGrain*.20,ridgeCrag*.22,-fz*4.6+fineGrain*.16));
 
-   // Dramatic exposed Alpine granite cliffs & diagonal rock ribs cutting boldly through high glacial snowfields!
+   // Chapter-aware Alpine geology: Ch1 slate-limestone, Ch2 dark pine-clad crags, Ch3 moody Icelandic basalt & moss!
    float slopeFlat=clamp(microN.y,0.,1.);
    float elev=alpWorld.y;
    float rockRib=smoothstep(.28,.68,ridgeCrag);
-   // Balanced 45% snow vs 55% crisp exposed dark granite ribs (never washes out into flat white!)
-   float snowMask=smoothstep(${(42+snowBias).toFixed(1)},${(115+snowBias).toFixed(1)},elev+(f0-.50)*52.-rockRib*72.)*smoothstep(.48,.78,slopeFlat+(f0-.48)*.32-rockRib*.34);
+   float snowShift=mChapter.z*14.-mChapter.y*4.;
+   float snowMask=smoothstep(${(42+snowBias).toFixed(1)}+snowShift,${(115+snowBias).toFixed(1)}+snowShift,elev+(f0-.50)*52.-rockRib*72.)*smoothstep(.48,.78,slopeFlat+(f0-.48)*.32-rockRib*.34);
    float treeZone=smoothstep(0.,20.,elev)*(1.-smoothstep(42.,72.,elev))*(1.-snowMask);
    float pineStip=mN(alpWorld.xz*.48+vec2(elev*.16,0.));
 
-   // Deep painterly Alpine slate-granite vs sunlit limestone ribs vs lush pine vs balanced glacial snow
-   vec3 rockDark=vec3(.12,.19,.29);
-   vec3 rockMid=vec3(.25,.34,.44);
-   vec3 rockLit=vec3(.44,.49,.53);
+   vec3 rockDark=mix(vec3(.12,.19,.29),vec3(.08,.11,.15),mChapter.z);
+   vec3 rockMid=mix(vec3(.25,.34,.44),vec3(.16,.20,.24),mChapter.z);
+   vec3 rockLit=mix(vec3(.44,.49,.53),vec3(.30,.35,.37),mChapter.z);
    vec3 rockCol=mix(rockDark,mix(rockMid,rockLit,clamp(.42+.36*f0+.24*fineGrain,0.,1.)),clamp(.28+.54*ridgeCrag,0.,1.));
-   vec3 pineCol=mix(vec3(.09,.19,.18),vec3(.18,.33,.22),pineStip);
-   vec3 baseAlb=mix(rockCol,pineCol,treeZone*.80);
-   vec3 snowAlb=mix(vec3(.62,.74,.88),vec3(.86,.90,.94),clamp(.40+.60*fineGrain,0.,1.));
+   // Lush emerald-pine in Ch1, warm cedar-olive in Ch2, Icelandic mossy-olive in Ch3
+   vec3 pineA=mix(vec3(.09,.19,.18),vec3(.13,.19,.11),mChapter.y+mChapter.z*.8);
+   vec3 pineB=mix(vec3(.18,.33,.22),vec3(.24,.30,.15),mChapter.y*.7+mChapter.z*.9);
+   vec3 pineCol=mix(pineA,pineB,pineStip);
+   vec3 baseAlb=mix(rockCol,pineCol,treeZone*(.82-.16*mChapter.z));
+   vec3 snowAlb=mix(vec3(.60,.74,.89),vec3(.88,.91,.95),clamp(.40+.60*fineGrain,0.,1.));
    baseAlb=mix(baseAlb,snowAlb,snowMask);
 
-   // Physically calibrated lighting energy inside ACES sweet-spot [0.15 .. 0.92] so every crag & glacier stays razor-legible!
-   float ndl=dot(microN,normalize(mSunDir));
-   float sunAmt=smoothstep(-.12,.68,ndl)*(1.-mRain*.84);
-   vec3 shadowFill=mix(mix(vec3(.24,.39,.62),vec3(.22,.20,.44),mDusk),vec3(.09,.15,.27),mNight);
-   shadowFill=mix(shadowFill,vec3(.26,.32,.38),mRain*.78);
-   vec3 sunKey=mSunCol*mix(.88,1.15,mDusk)*mix(1.,.48,mNight);
-   // Vivid rose-amber sunset Alpenglow ("日照金山") kissing high snow crests against deep twilight indigo rock!
-   float rimRidge=smoothstep(48.,145.,elev)*(1.-smoothstep(.35,.95,abs(ndl)));
-   vec3 alpenglow=vec3(1.12,.48,.24)*mDusk*(snowMask*smoothstep(-.25,.55,ndl)*.52+rimRidge*.28)*(1.-mRain);
-   vec3 lit=baseAlb*(shadowFill*(.48+.52*slopeFlat)+sunKey*sunAmt*.76)+alpenglow;
+   // Large-scale dynamic roving cloud shadows sweeping across distant Alpine peaks (BotW & Death Stranding scale!).
+   vec2 cDrift=alpWorld.xz*vec2(.0068,.0052)+vec2(mTime*.018,-mTime*.009);
+   float cLobe=mN(cDrift)*.62+mN(cDrift*2.3+vec2(5.1,3.7))*.38;
+   float cloudShade=smoothstep(.44,.74,cLobe)*(1.-mRain*.75)*(1.-mNight*.85);
+
+   // Physically grounded lighting energy + backlit Glacier Ice SSS + dramatic Alpenglow ("日照金山")!
+   vec3 sDir=normalize(mSunDir);
+   float ndl=dot(microN,sDir);
+   float sunAmt=smoothstep(-.12,.68,ndl)*(1.-mRain*.84)*(1.-cloudShade*.48);
+   vec3 shadowFill=mix(mix(vec3(.23,.40,.65),vec3(.22,.20,.46),mDusk),vec3(.08,.14,.26),mNight);
+   shadowFill=mix(shadowFill,vec3(.24,.30,.36),mRain*.78+mChapter.z*.26);
+   vec3 sunKey=mSunCol*mix(.92,1.18,mDusk)*mix(1.,.48,mNight)*mix(1.,.86,mChapter.z);
+   float rimRidge=smoothstep(44.,140.,elev)*(1.-smoothstep(.32,.92,abs(ndl)));
+   float glowBoost=mDusk+mChapter.y*.38*(1.-mNight)*(1.-mRain);
+   vec3 alpenglow=vec3(1.16,.48,.22)*glowBoost*(snowMask*smoothstep(-.22,.58,ndl)*.56+rimRidge*.30)*(1.-mRain);
+   // Subtle glacial ice cyan scatter on shaded snow crests
+   vec3 iceSSS=vec3(.12,.32,.46)*snowMask*(1.-sunAmt)*.26*(1.-mNight*.75);
+   vec3 lit=baseAlb*(shadowFill*(.48+.52*slopeFlat)+sunKey*sunAmt*.78)+alpenglow+iceSSS;
    lit+=snowMask*sunAmt*max(0.,fineGrain)*.06*(1.-mNight);
 
-   // Restrained Alpine valley mist at mountain bases keeping upper ridges, granite faces & snow ribs crisp!
-   float baseMist=(1.-smoothstep(-16.,52.,elev))*${hazeBoost}*.52;
-   vec3 mistTint=mix(mHorizon,mix(mHorizon,vec3(.92,.56,.38),.48),mDusk);
-   mistTint=mix(mistTint,mSkyCol*.58,mNight*.68);
-   lit=mix(lit,mistTint,clamp(baseMist*(.50+.42*mRain),0.,.68));
+   // Inigo Quilez Exponential Height Fog + Henyey-Greenstein Mie Forward Solar Scattering (Hillaire aerial perspective!)
+   float sunDot=max(0.,dot(viewV,sDir));
+   float gM=.56;
+   float miePhase=(1.-gM*gM)/pow(max(1e-4,1.+gM*gM-2.*gM*sunDot),1.5);
+   float hFog=exp(-max(elev+14.,0.)*.026)*(1.-exp(-distM*.0024));
+   float baseMist=clamp(hFog*${hazeBoost}*(.92+.48*mChapter.z+.55*mRain),0.,.84);
+   vec3 rayleighHaze=mix(mHorizon,mix(mSkyCol,mHorizon,.58),.35);
+   vec3 chHaze=mix(rayleighHaze,mix(vec3(.52,.56,.74),vec3(.96,.62,.42),mDusk*.7),mChapter.y*.38);
+   chHaze=mix(chHaze,vec3(.58,.66,.70),mChapter.z*.45*(1.-mNight*.7));
+   vec3 mistTint=mix(chHaze,mix(mHorizon,vec3(.98,.58,.34),.52),mDusk);
+   mistTint=mix(mistTint,mSkyCol*.55,mNight*.72);
+   // Solar Mie forward glow through valley air
+   vec3 mieGlow=mSunCol*clamp(miePhase*.085,0.,.42)*(1.-mRain*.82)*(1.-mNight*.88)*(.55+.85*mDusk+mChapter.y*.45);
+   lit=mix(lit,mistTint+mieGlow,baseMist);
    diffuseColor.rgb=lit;`);
  };
- mat.customProgramCacheKey=()=>'true-3d-alps-'+fogScale+'-'+snowBias;
+ mat.customProgramCacheKey=()=>'true-3d-alps-v2-'+fogScale+'-'+snowBias;
  return mat;
 }
 
@@ -606,21 +630,29 @@ for(const [distance,base,range,dye] of [[-375,32,38,'#6a8d96'],[-332,18,30,'#5d8
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(tris);geo.computeVertexNormals();
  const smat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  smat.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,mountainU);
   shader.vertexShader='varying vec3 shP;\n'+shader.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\n shP=position;')
-   .replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.62;\n #endif');
-  shader.fragmentShader='varying vec3 shP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   .replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.58;\n #endif');
+  shader.fragmentShader='varying vec3 shP;\nuniform vec3 mHorizon,mSkyCol,mChapter;\nuniform float mDusk,mNight,mRain,mTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float canopy=sin(shP.x*.55+sin(shP.z*.42))*cos(shP.z*.52-shP.x*.35);
    float fine=sin(shP.x*1.85+shP.y*1.2)*cos(shP.z*1.7-shP.x*.9);
-   diffuseColor.rgb*=.92+.11*canopy+.06*fine;`);
+   float cShade=smoothstep(-.2,.85,sin(shP.x*.022+mTime*.045)*cos(shP.z*.018-mTime*.025))*(1.-mRain*.7)*(1.-mNight*.8);
+   diffuseColor.rgb*=(.92+.11*canopy+.06*fine)*(1.-cShade*.28);
+   // Subtle chapter harmony + soft valley base mist melting foothills seamlessly into distant Alps!
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.78,.86,.82),mChapter.z*.42);
+   float footMist=(1.-smoothstep(-4.,36.,shP.y))*(.32+.28*mChapter.z+.24*mRain);
+   vec3 fTint=mix(mHorizon,mix(mHorizon,vec3(.92,.62,.42),.38),mDusk);
+   fTint=mix(fTint,mSkyCol*.52,mNight*.7);
+   diffuseColor.rgb=mix(diffuseColor.rgb,fTint,clamp(footMist,0.,.62));`);
  };
  land.add(new T.Mesh(geo,smat));
 }
-// Build 3-tier sculpted Alpine spruce silhouette mesh for 400+ real 3D foothill forest trees!
+// Build 3-tier sculpted Alpine spruce silhouette mesh with atmospheric aerial perspective (eliminates harsh dark-triangle sticker look!)
 {
- const p=[],c=[],idx=[],dark=col('#2b4a42'),mid=col('#446a52'),tip=col('#6f8f66'),tmp=col(0);
+ const p=[],c=[],idx=[],dark=col('#3d625a'),mid=col('#567b67'),tip=col('#82a178'),tmp=col(0);
  for(let tier=0;tier<4;tier++){
-  const y0=tier*.22,y1=.46+tier*.19,r=(.34-tier*.072);
+  const y0=tier*.22,y1=.46+tier*.19,r=(.36-tier*.074);
   const base=p.length/3;
   p.push(0,y1,0);tmp.copy(mid).lerp(tip,tier/3);c.push(tmp.r,tmp.g,tmp.b);
   for(let s=0;s<6;s++){
@@ -632,12 +664,70 @@ for(const [distance,base,range,dye] of [[-375,32,38,'#6a8d96'],[-332,18,30,'#5d8
  }
  const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(p,3));fg.setAttribute('color',new T.Float32BufferAttribute(c,3));fg.setIndex(idx);fg.computeVertexNormals();
  const fm=new T.MeshLambertMaterial({vertexColors:true});
- fm.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.60;\n #endif');};
+ fm.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,mountainU);
+  shader.vertexShader='varying vec3 spW;varying float spTop;\n'+shader.vertexShader
+   .replace('#include <begin_vertex>','#include <begin_vertex>\n spW=(instanceMatrix*vec4(position,1.)).xyz;spTop=clamp(position.y,0.,1.);')
+   .replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.58;\n #endif');
+  shader.fragmentShader='varying vec3 spW;varying float spTop;\nuniform vec3 mHorizon,mSkyCol,mChapter;\nuniform float mDusk,mNight,mRain,mTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   // Soft Rayleigh aerial perspective + base mist blend so distant pine treelines melt naturally into mountain ridges!
+   float cShade=smoothstep(-.2,.85,sin(spW.x*.022+mTime*.045)*cos(spW.z*.018-mTime*.025))*(1.-mRain*.7)*(1.-mNight*.8);
+   diffuseColor.rgb*=mix(vec3(.88,.94,1.0),vec3(1.06,1.04,.94),spTop)*(1.-cShade*.26);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.78,.84,.82),mChapter.z*.45);
+   float aerial=clamp(.34+(1.-smoothstep(6.,54.,spW.y))*.30+.22*mChapter.z+.24*mRain,0.,.78);
+   vec3 hazeC=mix(mix(mHorizon,mSkyCol,.28),mix(mHorizon,vec3(.92,.62,.42),.44),mDusk);
+   hazeC=mix(hazeC,mSkyCol*.55,mNight*.72);
+   diffuseColor.rgb=mix(diffuseColor.rgb,hazeC,aerial);`);
+ };
  const count=Math.min(460,farSprucePositions.length);
  const farSpruces=new T.InstancedMesh(fg,fm,count);
  for(let i=0;i<count;i++){const [x,y,z,h]=farSprucePositions[i];put(farSpruces,i,x,y,z,h,h,h,0,hash(i*29)*tau);}
  farSpruces.instanceMatrix.needsUpdate=true;
  land.add(farSpruces);
+}
+
+// Inter-Range Drifting Valley Mist Ribbons (separates Foothills, Midground Alps & Far Glacial Peaks with translucent sea-of-mist!)
+{
+ const mistMat=new T.ShaderMaterial({
+  uniforms:{mHorizon:mountainU.mHorizon,mSkyCol:mountainU.mSkyCol,mSunCol:mountainU.mSunCol,mSunDir:mountainU.mSunDir,mDusk:mountainU.mDusk,mNight:mountainU.mNight,mRain:mountainU.mRain,mTime:mountainU.mTime,mChapter:mountainU.mChapter},
+  transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`varying vec2 vUv;varying vec3 vW;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`varying vec2 vUv;varying vec3 vW;
+  uniform vec3 mHorizon,mSkyCol,mSunCol,mSunDir,mChapter;uniform float mDusk,mNight,mRain,mTime;
+  float mh(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+  float mn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mh(i),mh(i+vec2(1.,0.)),f.x),mix(mh(i+vec2(0.,1.)),mh(i+vec2(1.,1.)),f.x),f.y);}
+  void main(){
+   float edgeX=smoothstep(0.,.14,vUv.x)*smoothstep(1.,.86,vUv.x);
+   float vert=smoothstep(0.,.24,vUv.y)*pow(max(1e-4,1.-smoothstep(.26,1.,vUv.y)),1.35);
+   vec2 uvW=vec2(vUv.x*8.5+mTime*.014,vUv.y*2.6);
+   float billow=mn(uvW)*.62+mn(uvW*2.2+vec2(3.7,-mTime*.02))*.38;
+   float wisp=smoothstep(.22,.82,billow);
+   vec3 viewV=normalize(vW-cameraPosition);
+   float sunAmt=pow(max(1e-4,max(0.,dot(viewV,normalize(mSunDir)))),4.0);
+   vec3 baseC=mix(mix(mHorizon,vec3(.82,.94,.96),.35),mix(mHorizon,vec3(1.0,.66,.44),.55),mDusk);
+   baseC=mix(baseC,vec3(.58,.64,.78),mChapter.y*.28*(1.-mNight));
+   baseC=mix(baseC,vec3(.76,.82,.84),mChapter.z*.45*(1.-mNight));
+   baseC=mix(baseC,mSkyCol*.48,mNight*.75);
+   baseC+=mSunCol*sunAmt*.28*(1.-mRain*.8)*(1.-mNight*.85);
+   float dens=(.20+.16*mChapter.z+.08*mChapter.y+.18*mRain)*(1.-mNight*.35);
+   float a=edgeX*vert*(.42+.58*wisp)*dens;
+   if(a<.004)discard;
+   gl_FragColor=vec4(baseC,clamp(a,0.,.54));
+  }`
+ });
+ for(const [rDist,yBase,hBand] of [[398,18,62],[568,26,92]]){
+  const mPos=[],mUv=[],mIdx=[],N=64;
+  for(let i=0;i<=N;i++){
+   const u=i/N,th=(u-.5)*2.55,sx=Math.sin(th)*rDist,sz=-Math.cos(th)*rDist;
+   mPos.push(sx,yBase-12,sz, sx,yBase+hBand,sz);
+   mUv.push(u,0, u,1);
+   if(i){const k=i*2;mIdx.push(k-2,k-1,k,k-1,k+1,k);}
+  }
+  const mg=new T.BufferGeometry();
+  mg.setAttribute('position',new T.Float32BufferAttribute(mPos,3));mg.setAttribute('uv',new T.Float32BufferAttribute(mUv,2));
+  mg.setIndex(mIdx);
+  const mm=new T.Mesh(mg,mistMat);mm.renderOrder=1;land.add(mm);
+ }
 }
 
 // Draw leaf clusters and grass directly on local canvases; alpha-cutout silhouettes survive the close camera.
@@ -2332,14 +2422,15 @@ for(const [key,[positions,normals,uvs,occlusion]] of Object.entries(abbeyBatches
  castleEstate.add(bark,needles);
 }
 
-// Chapters 2 & 3 of the 2160 m Alpine Postal Grand Tour — built to match Chapter 1's architectural & botanical craft.
-// Chapter 2 (aqueductEstate): Two-tier Roman ashlar aqueduct (right) + Pine-ridge Romanesque campanile & arched cloister (left).
-// Chapter 3 (lighthouseEstate): Weathered cliffside rotating-beacon lighthouse (left) + Turquoise glacial tarn & Swiss timber chalet village (right).
+// Chapters 2 & 3 of the 2160 m Three-World Alpine Postal Grand Tour:
+// Chapter 1 (windmills/citadel): Storybook Studio Ghibli × BotW European Valley.
+// Chapter 2 (aqueductEstate -> "云岚古道"): Ghost of Tsushima Oriental Highland — Five-Story Pagoda & Castle Keep (left), Vermilion Torii, Cliff Waterfall & Lantern Pavilion + Crimson Maples (right).
+// Chapter 3 (lighthouseEstate -> "布里吉斯湾"): Death Stranding Icelandic Bridges Expedition — Brutalist Distribution Center, Chiral Relay Towers & Sci-Fi Beacon (left), Concrete Y-Pier Elevated Highway Viaduct with Cyan Holo-Pylons, Hexagonal Timefall Shelters & Glacial Lake Vessel (right).
 const aqueductEstate=new T.Group(),lighthouseEstate=new T.Group();
 scene.add(aqueductEstate,lighthouseEstate);
 
-// Meter-scale triplanar-style coursed Roman ashlar limestone shader (zero UV stretching across piers, arches, and towers).
-const romanAshlarMat=new T.MeshStandardMaterial({color:'#e5dcc2',normalMap:rockNor,normalScale:new T.Vector2(.55,.55),roughnessMap:rockRough,roughness:.94});
+// Meter-scale coursed ashlar & stone fortification masonry shader (zero UV stretching).
+const romanAshlarMat=new T.MeshStandardMaterial({color:'#cfc8b8',normalMap:rockNor,normalScale:new T.Vector2(.62,.62),roughnessMap:rockRough,roughness:.94});
 romanAshlarMat.onBeforeCompile=shader=>{
  shader.vertexShader='varying vec3 romP;varying vec3 romN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n romP=(modelMatrix*vec4(position,1.)).xyz-modelMatrix[3].xyz;romN=normal;');
  shader.fragmentShader='varying vec3 romP;varying vec3 romN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -2352,37 +2443,54 @@ romanAshlarMat.onBeforeCompile=shader=>{
   float joint=max(cut.x/(1.+14.*fw.x),cut.y/(1.+14.*fw.y));
   float blockTint=sin(dot(floor(blk),vec2(12.7,5.3)))*.095;
   float damp=smoothstep(6.,-1.,romP.y)*(.55+.45*sin(romP.x*.42+romP.z*.31));
-  float seep=smoothstep(.52,.94,.5+.5*sin(romP.x*.95+romP.z*.82+1.4*sin(romP.y*.35)))*(.25+.75*damp);
-  diffuseColor.rgb*=mix(vec3(1.05,1.02,.96),vec3(.70,.78,.68),damp*.65+seep*.35)*(1.+blockTint-.30*joint);`);
+  diffuseColor.rgb*=mix(vec3(1.04,1.01,.96),vec3(.62,.68,.60),damp*.68)*(1.+blockTint-.32*joint);`);
 };
-romanAshlarMat.customProgramCacheKey=()=>'roman-ashlar-coursed';
+romanAshlarMat.customProgramCacheKey=()=>'ishigaki-stone-coursed';
 
-const cutTrimMat=new T.MeshStandardMaterial({color:'#efe3c6',normalMap:rockNor,normalScale:new T.Vector2(.28,.28),roughnessMap:rockRough,roughness:.90});
-const agedCopperMat=new T.MeshStandardMaterial({color:'#4c7474',metalness:.30,roughness:.48});
-const warmBrassMat=new T.MeshStandardMaterial({color:'#c8a456',metalness:.62,roughness:.34});
-const darkIronMat=new T.MeshStandardMaterial({color:'#354042',metalness:.55,roughness:.45});
-const slateRoofMat=new T.MeshStandardMaterial({color:'#56656c',bumpMap:roofTiles,bumpScale:.045,roughness:.84});
+// Brutalist weathered board-formed poured concrete shader for Chapter 3 Bridges Highway & Distribution Center!
+const bridgesConcreteMat=new T.MeshStandardMaterial({color:'#7d8689',normalMap:rockNor,normalScale:new T.Vector2(.38,.38),roughnessMap:rockRough,roughness:.86,metalness:.06});
+bridgesConcreteMat.onBeforeCompile=shader=>{
+ shader.vertexShader='varying vec3 bcP;varying vec3 bcN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n bcP=(modelMatrix*vec4(position,1.)).xyz-modelMatrix[3].xyz;bcN=normal;');
+ shader.fragmentShader='varying vec3 bcP;varying vec3 bcN;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  float panelY=1.-smoothstep(.02,.06,min(fract(bcP.y*.42),1.-fract(bcP.y*.42)));
+  float panelX=1.-smoothstep(.015,.045,min(fract((bcP.x+bcP.z)*.24),1.-fract((bcP.x+bcP.z)*.24)));
+  float streak=smoothstep(.45,.95,.5+.5*sin(bcP.x*1.6+bcP.z*1.4+sin(bcP.y*.32)));
+  float damp=smoothstep(8.,-2.,bcP.y)*.38+streak*.18;
+  diffuseColor.rgb*=mix(vec3(1.02,1.04,1.05),vec3(.56,.62,.65),damp)*(1.-.18*max(panelY,panelX));`);
+};
+bridgesConcreteMat.customProgramCacheKey=()=>'bridges-brutalist-concrete';
 
-// Weathered painted stone masonry for the lighthouse bands (cream & crimson with visible stone courses + damp salt-mist footing).
-function makeLighthouseBandMat(hex){
- const m=new T.MeshStandardMaterial({color:hex,normalMap:rockNor,normalScale:new T.Vector2(.42,.42),roughnessMap:rockRough,roughness:.90});
- m.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 lhP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lhP=position;');
-  shader.fragmentShader='varying vec3 lhP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   float ang=atan(lhP.z,lhP.x)*6.0,row=lhP.y*1.45;
-   float jx=1.-smoothstep(.02,.06,min(fract(ang+.5*mod(floor(row),2.)),1.-fract(ang+.5*mod(floor(row),2.))));
-   float jy=1.-smoothstep(.02,.06,min(fract(row),1.-fract(row)));
-   float mottle=.95+.08*sin(lhP.x*2.1+lhP.y*1.7+lhP.z*1.9);
-   diffuseColor.rgb*=mottle*(1.-.16*max(jx,jy));`);
- };
- m.customProgramCacheKey=()=>'lh-band-'+hex;
- return m;
-}
-const lhCreamMat=makeLighthouseBandMat('#f2e7cf'),lhRedMat=makeLighthouseBandMat('#b74835');
+// Industrial black-and-yellow hazard stripe trim texture for Bridges Highway deck & bunkers!
+const hazardBandTex=brushTexture(256,64,(g,w,h)=>{
+ g.fillStyle='#242a2c';g.fillRect(0,0,w,h);
+ g.fillStyle='#d8a228';
+ for(let x=-64;x<w+64;x+=36){g.beginPath();g.moveTo(x,h);g.lineTo(x+18,h);g.lineTo(x+38,0);g.lineTo(x+20,0);g.closePath();g.fill();}
+});
+hazardBandTex.wrapS=hazardBandTex.wrapT=T.RepeatWrapping;hazardBandTex.repeat.set(8,1);
+const hazardBandMat=new T.MeshStandardMaterial({map:hazardBandTex,roughness:.62,metalness:.22});
 
-// Feathery 7-tier x 13-frond drooping alpine spruces (matching citadel.js craft + backlit chlorophyll SSS).
-function buildConiferSet(parent,roots){
- const pos=[],rgb=[],idx=[],c=col(0),dark=col('#2b4a42'),mid=col('#456a4d'),light=col('#829666');
+// Dark Icelandic volcanic basalt rock material for Chapter 3 cliffs!
+const basaltRockMat=new T.MeshStandardMaterial({color:'#3e464a',map:rockAlb,normalMap:rockNor,normalScale:new T.Vector2(1.25,1.25),roughnessMap:rockRough,roughness:.92,flatShading:true});
+
+// Oriental & Sci-Fi shared architectural materials
+const cutTrimMat=new T.MeshStandardMaterial({color:'#e5dcc8',normalMap:rockNor,normalScale:new T.Vector2(.28,.28),roughnessMap:rockRough,roughness:.90});
+const agedCopperMat=new T.MeshStandardMaterial({color:'#3d5c5c',metalness:.36,roughness:.44});
+const warmBrassMat=new T.MeshStandardMaterial({color:'#d2aa52',metalness:.70,roughness:.30});
+const darkIronMat=new T.MeshStandardMaterial({color:'#2d3538',metalness:.68,roughness:.38});
+const bridgesAlloyMat=new T.MeshStandardMaterial({color:'#5a666a',metalness:.72,roughness:.32});
+const shelterGlassMat=new T.MeshPhysicalMaterial({color:'#1d363e',roughness:.10,metalness:.20,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1.45});
+const vermilionMat=new T.MeshStandardMaterial({color:'#b53528',roughness:.66,metalness:.06});
+const cedarDarkMat=new T.MeshStandardMaterial({color:'#4c3629',map:grainOak,bumpMap:grainOak,bumpScale:.028,roughness:.84});
+const orientalTileMat=new T.MeshStandardMaterial({color:'#3b454c',bumpMap:roofTiles,bumpScale:.055,roughness:.76,metalness:.14});
+const plasterWhiteMat=new T.MeshStandardMaterial({color:'#f2ead8',map:limewash,bumpMap:limewash,bumpScale:.020,roughness:.92});
+
+// Glowing Bridges electric-cyan holographic beacon & pylon material (calibrated for rich AgX neon glow!)
+const bridgesCyanMat=new T.MeshStandardMaterial({color:'#053e48',emissive:'#00dcff',emissiveIntensity:1.15,roughness:.18,metalness:.15});
+const bridgesAmberMat=new T.MeshStandardMaterial({color:'#4c2905',emissive:'#ff9c1a',emissiveIntensity:1.05,roughness:.22});
+
+// Feathery 7-tier × 13-frond drooping alpine spruces with backlit chlorophyll SSS.
+function buildConiferSet(parent,roots,darkHex='#2b4a42',midHex='#456a4d',lightHex='#829666'){
+ const pos=[],rgb=[],idx=[],c=col(0),dark=col(darkHex),mid=col(midHex),light=col(lightHex);
  for(let tier=0;tier<7;tier++){
   const top=.44+tier*.091,base=.09+tier*.108,radius=.268*(1-tier*.125);
   for(let j=0;j<13;j++){
@@ -2412,9 +2520,9 @@ function buildConiferSet(parent,roots){
    float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.25))),2.6);
    reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(.32,.38,.12)*sss;`);
  };
- mat.customProgramCacheKey=()=>'alpine-spruce-sss';
+ mat.customProgramCacheKey=()=>'alpine-spruce-sss-'+darkHex;
  const leaves=new T.InstancedMesh(geo,mat,roots.length);
- const trunks=new T.InstancedMesh(cyl,material('#675542'),roots.length);
+ const trunks=new T.InstancedMesh(cyl,material('#5d4a3a'),roots.length);
  roots.forEach(([x,y,z,h],i)=>{
   put(leaves,i,x,y,z,h,h,h,0,hash(i*47+9)*tau);
   put(trunks,i,x,y+h*.36,z,h*.024,h*.72,h*.024);
@@ -2423,36 +2531,61 @@ function buildConiferSet(parent,roots){
  parent.add(trunks,leaves);
 }
 
-// Broadleaf botanical portrait groves matching Chapter 1's ridge-estate tree portraits.
-function buildPortraitGrove(parent,spots){
- const batches=portraitMats.map(mat=>{const m=new T.InstancedMesh(portraitGeometry,mat,Math.max(1,spots.length));parent.add(m);return m;});
- const counts=[0,0,0];
+// Crimson & golden autumn Japanese maple trees for Chapter 2 (Ghost of Tsushima highland signature!)
+function buildMapleGrove(parent,spots){
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;
+  shader.fragmentShader='uniform vec3 gSunDir,gSunCol;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   vec3 vDir=normalize(vViewPosition),sunV=normalize((viewMatrix*vec4(gSunDir,0.)).xyz);
+   float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.25))),2.4);
+   reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(.55,.28,.10)*sss;`);
+ };
+ mat.customProgramCacheKey=()=>'tsushima-maple-sss';
+ const crowns=new T.InstancedMesh(foliage,mat,spots.length*2);
+ const trunks=new T.InstancedMesh(cyl,cedarDarkMat,spots.length);
+ const mapCols=[col('#c83e2b'),col('#dd642a'),col('#e6a032'),col('#b42e28')];
  spots.forEach(([x,y,z,sc],i)=>{
-  const kind=i%3;
-  put(batches[kind],counts[kind]++,x,y,z,7.6*sc,7.2*sc,1,0,.18*Math.sin(i*2.3));
+  put(trunks,i,x,y+2.1*sc,z,.24*sc,4.4*sc,.24*sc,.08*Math.sin(i),hash(i*17)*tau,.09*Math.cos(i));
+  put(crowns,i*2,x,y+4.4*sc,z,2.5*sc,1.7*sc,2.5*sc,0,hash(i*31)*tau);
+  put(crowns,i*2+1,x+1.1*sc*Math.cos(i),y+5.1*sc,z+1.1*sc*Math.sin(i),1.8*sc,1.35*sc,1.8*sc,0,hash(i*53)*tau);
+  crowns.setColorAt(i*2,mapCols[i%mapCols.length]);
+  crowns.setColorAt(i*2+1,mapCols[(i+1)%mapCols.length]);
  });
- for(let k=0;k<3;k++)batches[k].count=counts[k];
+ crowns.castShadow=crowns.receiveShadow=true;trunks.castShadow=true;
+ parent.add(trunks,crowns);
 }
 
-// Sculpted grassy field patch helper matching hillside.js painterly plots.
-function buildHillPlot(parent,hills,hillYFn,plots){
- for(const [ax,az,w,d,hex] of plots){
-  const pos=[],rgb=[],idx=[],rows=12,cols=16,c=col(hex);
-  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-   const u=i/cols,v=j/rows,warp=.9*Math.sin((u+v*.6)*Math.PI);
-   const x=ax+(u-.5)*w+v*.8,z=az+(v-.5)*d+warp,y=hillYFn(hills,x,z)+.08;
-   const val=.86+.09*Math.cos(Math.PI*i)+.11*brushNoise(x*.24,z*.23);
-   pos.push(x,y,z);rgb.push(c.r*val,c.g*val,c.b*val);
-   const k=j*(cols+1)+i;if(i&&j)idx.push(k-cols-2,k,k-cols-1,k-cols-2,k-1,k);
+// Sculpted curved upturned Oriental eave roof helper (creates authentic flared corner pagoda/temple silhouettes!).
+function makeCurvedEaveRoof(wBase,wTop,h,dBase,dTop,flare=.42){
+ const pos=[],uv=[],idx=[],seg=6;
+ const corners=[[1,1],[-1,1],[-1,-1],[1,-1]];
+ for(let f=0;f<4;f++){
+  const [ax,az]=corners[f],[bx,bz]=corners[(f+1)%4];
+  for(let j=0;j<=seg;j++){
+   const v=j/seg; // 0 = eaves bottom, 1 = upper neck
+   const curve=Math.pow(1-v,1.85);
+   const rw=T.MathUtils.lerp(wBase,wTop,v)+flare*curve;
+   const rd=T.MathUtils.lerp(dBase,dTop,v)+flare*curve;
+   const y=v*h+flare*.38*curve*curve;
+   for(let i=0;i<=seg;i++){
+    const u=i/seg,edge=Math.abs(u-.5)*2;
+    const tipLift=edge*edge*curve*flare*.52;
+    const x=T.MathUtils.lerp(ax,bx,u)*rw*.5,z=T.MathUtils.lerp(az,bz,u)*rd*.5;
+    pos.push(x,y+tipLift,z);uv.push(u*3,v*2);
+    if(j&&i){const base=f*(seg+1)*(seg+1)+j*(seg+1)+i;idx.push(base-(seg+1)-1,base-(seg+1),base,base-(seg+1)-1,base,base-1);}
+   }
   }
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(idx);g.computeVertexNormals();
-  const m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1}));m.receiveShadow=true;parent.add(m);
  }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(idx);g.computeVertexNormals();
+ return g;
 }
 
-// Fractured hillside limestone ledges & dry-stone terrace walls.
-function buildHillsideRocks(parent,spots){
- const inst=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),castleCrag.material,spots.length);
+// Sculpted hillside boulders & dry terraces.
+function buildHillsideRocks(parent,spots,mat=castleCrag.material){
+ const inst=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),mat,spots.length);
  spots.forEach(([x,y,z,sx,sy,sz,ry],i)=>put(inst,i,x,y,z,sx,sy,sz,.08*Math.sin(i),ry,.1*Math.cos(i)));
  inst.castShadow=inst.receiveShadow=true;parent.add(inst);
 }
@@ -2477,7 +2610,6 @@ function buildDryTerrace(parent,hills,hillYFn,runs){
  const m=new T.Mesh(g,romanAshlarMat);m.castShadow=m.receiveShadow=true;parent.add(m);
 }
 
-// Add fluttering crimson pennant wired into ridge-estate.js flagBreeze().
 function addPennant(parent,x,y,z,len=3.2,h=.85,hex='#b45242'){
  part(parent,cyl,'#715c4e',x,y+1.2,z,.09,2.8,.09);
  const g=new T.PlaneGeometry(len,h,8,2);g.translate(len*.5,0,0);
@@ -2489,11 +2621,12 @@ const beaconGlowMats=[];
 let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterMat=null,aqWaterfallMat=null,lakeSailboat=null;
 
 // =========================================================================
-// CHAPTER 2: TWO-TIER ROMAN ASHLAR AQUEDUCT (RIGHT) + PINE-RIDGE ROMANESQUE CAMPANILE (LEFT)
-// Strictly |x| >= 31 m for 100% road clearance on every bend.
+// CHAPTER 2 ("云岚古道"): GHOST OF TSUSHIMA ORIENTAL HIGHLAND WORLD
+// Left: Five-Story Dark-Tiled Pagoda (五重塔) + Stepped Castle Keep (天守阁) on Stone Ishigaki Bastion.
+// Right: Vermilion Mountain Torii Gate (朱红鸟居), Cliff Waterfall & Lantern Viewing Pavilion (悬崖驿亭) + Crimson Maple Groves!
+// Strictly |x| >= 35 m for 100% road clearance on every bend.
 // =========================================================================
 {
- // Reuse painted brushstroke meadow materials (#92b25b / #7caa50) for seamless visual parity with Chapter 1!
  const rightHills=[[66,-5,-72,30,15,32],[76,-5,-128,34,21,36],[60,-5,-164,26,14,26]];
  const leftHills=[[-68,-5,-138,34,23,36],[-58,-4,-92,24,13,24],[-82,-5,-172,30,19,28]];
  for(const [x,y,z,rx,ry,rz] of rightHills)part(aqueductEstate,bluff,'#92b25b',x,y,z,rx,ry,rz);
@@ -2507,121 +2640,131 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
   return best;
  };
 
- // Painterly vineyard/pasture field plots, stone retaining terraces & limestone crags on both slopes.
- buildHillPlot(aqueductEstate,rightHills,hillY,[[52,-62,14,7,'#b5a864'],[64,-96,15,7.5,'#9dad5f'],[58,-146,12,6.5,'#c2b16c']]);
- buildHillPlot(aqueductEstate,leftHills,hillY,[[-54,-86,12,6.5,'#a6b362'],[-62,-112,13,6.5,'#bba967']]);
  buildDryTerrace(aqueductEstate,rightHills,hillY,[[50,-66,16,1.1,.28],[58,-102,18,1.2,.24]]);
  buildDryTerrace(aqueductEstate,leftHills,hillY,[[-54,-118,17,1.2,-.32],[-68,-112,14,1.1,-.18]]);
  const ch2Rocks=[];
  for(let i=0;i<22;i++){
   const left=i<11,hs=left?leftHills:rightHills,h=hs[i%hs.length],a=hash(i*53+9)*tau,r=.45+.42*hash(i*71);
   const rx=h[0]+Math.cos(a)*h[3]*r,rz=h[2]+Math.sin(a)*h[5]*r;
-  if(Math.abs(rx)<35)continue;
+  if(Math.abs(rx)<36)continue;
   ch2Rocks.push([rx,hillY(hs,rx,rz)-.35,rz,2.2+hash(i*17)*2.6,1.1+hash(i*23)*1.4,2.0+hash(i*31)*2.4,a]);
  }
  buildHillsideRocks(aqueductEstate,ch2Rocks);
 
- // --- RIGHT: Monumental Two-Tier Roman Stone Aqueduct with radial voussoir moldings, buttresses & corbels ---
- const aqGroup=new T.Group();aqueductEstate.add(aqGroup);
- const aqPts=[[46,-40],[53,-68],[61,-96],[69,-124],[77,-152],[85,-178]];
- const deckY=23.5,tier1Y=16.4;
- for(let i=0;i<aqPts.length;i++){
-  const [px,pz]=aqPts[i],gnd=Math.max(-2,hillY(rightHills,px,pz));
-  const pierH=tier1Y-gnd+2.8;
-  // Stepped main pier with recessed pilasters and cut-stone plinth/impost moldings
-  const pier=new T.Mesh(box,romanAshlarMat);pier.position.set(px,gnd+pierH*.5-1.6,pz);pier.scale.set(3.4,pierH,3.6);
-  pier.castShadow=pier.receiveShadow=true;aqGroup.add(pier);
-  // Protruding tapered buttress ribs on valley-facing & uphill sides
-  const buttress=new T.Mesh(box,romanAshlarMat);buttress.position.set(px,gnd+pierH*.38-1.4,pz);buttress.scale.set(4.55,pierH*.76,2.1);
-  buttress.castShadow=buttress.receiveShadow=true;aqGroup.add(buttress);
-  const plinth=new T.Mesh(box,cutTrimMat);plinth.position.set(px,gnd+1.1,pz);plinth.scale.set(4.85,2.5,4.2);aqGroup.add(plinth);
-  const cap=new T.Mesh(box,cutTrimMat);cap.position.set(px,tier1Y,pz);cap.scale.set(4.35,.72,4.35);aqGroup.add(cap);
-  const subCap=new T.Mesh(box,cutTrimMat);subCap.position.set(px,tier1Y-.52,pz);subCap.scale.set(3.9,.42,3.95);aqGroup.add(subCap);
-  if(i===0||i===aqPts.length-1){
-   // Heavy stepped stone terminal abutment tower anchoring each end of the aqueduct
-   const endButtress=new T.Mesh(box,romanAshlarMat);endButtress.position.set(px,(tier1Y+deckY)*.5+.55,pz);endButtress.scale.set(3.8,deckY-tier1Y+2.5,4.0);
-   endButtress.castShadow=endButtress.receiveShadow=true;aqGroup.add(endButtress);
-   const endCrown=new T.Mesh(box,cutTrimMat);endCrown.position.set(px,deckY+2.0,pz);endCrown.scale.set(4.5,.78,4.6);aqGroup.add(endCrown);
-   const endFinial=new T.Mesh(box,cutTrimMat);endFinial.position.set(px,deckY+2.65,pz);endFinial.scale.set(3.2,.55,3.3);aqGroup.add(endFinial);
-  }
-  if(i===aqPts.length-1)continue;
-  const [nx,nz]=aqPts[i+1],mx=(px+nx)*.5,mz=(pz+nz)*.5;
-  const dx=nx-px,dz=nz-pz,span=Math.hypot(dx,dz),ang=Math.atan2(dx,dz);
-  const bay=new T.Group();bay.position.set(mx,0,mz);bay.rotation.y=ang;aqGroup.add(bay);
-  // Lower arch spandrel (coursed triplanar Roman ashlar)
-  const lowerShape=new T.Shape(),half=span*.5,rLow=Math.min(half-1.7,9.6),springLow=tier1Y-rLow-1.15;
-  lowerShape.moveTo(-half,springLow);lowerShape.lineTo(-half,tier1Y);lowerShape.lineTo(half,tier1Y);lowerShape.lineTo(half,springLow);
-  lowerShape.lineTo(rLow,springLow);lowerShape.absarc(0,springLow,rLow,0,Math.PI,false);lowerShape.lineTo(-half,springLow);
-  const lowGeo=new T.ExtrudeGeometry(lowerShape,{depth:2.9,bevelEnabled:false,curveSegments:18});
-  lowGeo.translate(0,0,-1.45);lowGeo.rotateY(Math.PI/2);
-  const lowMesh=new T.Mesh(lowGeo,romanAshlarMat);lowMesh.castShadow=lowMesh.receiveShadow=true;bay.add(lowMesh);
-  // Protruding radial cut-stone voussoir arch molding & central keystone on BOTH faces of the lower arch!
-  const vRingGeo=new T.TorusGeometry(rLow+.24,.34,6,20,Math.PI);vRingGeo.rotateY(Math.PI/2);
-  for(const side of [-1.46,1.46]){
-   const vr=new T.Mesh(vRingGeo,cutTrimMat);vr.position.set(side,springLow,0);bay.add(vr);
-  }
-  const keyLow=new T.Mesh(box,cutTrimMat);keyLow.position.set(0,springLow+rLow+.35,0);keyLow.scale.set(3.55,1.25,.85);bay.add(keyLow);
-  // Molded horizontal belt cornice + underside stone corbel dentils
-  const belt=new T.Mesh(box,cutTrimMat);belt.position.set(0,tier1Y+.38,0);belt.scale.set(3.9,.76,span+1.2);bay.add(belt);
-  for(let b=-5;b<=5;b++){
-   const corbel=new T.Mesh(box,cutTrimMat);corbel.position.set(0,tier1Y-.25,b*(span/11.5));corbel.scale.set(3.6,.48,.44);bay.add(corbel);
-  }
-  // Upper arcade: 2 slender Roman arches per bay + cut-stone voussoir rings & center pilaster
-  const upperShape=new T.Shape(),subHalf=half*.5,rUp=subHalf-1.15,springUp=deckY-rUp-.95;
-  upperShape.moveTo(-half,tier1Y+.65);upperShape.lineTo(-half,deckY);upperShape.lineTo(half,deckY);upperShape.lineTo(half,tier1Y+.65);
-  for(const cx of [subHalf,-subHalf]){
-   upperShape.lineTo(cx+rUp,tier1Y+.65);upperShape.lineTo(cx+rUp,springUp);
-   upperShape.absarc(cx,springUp,rUp,0,Math.PI,false);
-   upperShape.lineTo(cx-rUp,tier1Y+.65);
-  }
-  upperShape.closePath();
-  const upGeo=new T.ExtrudeGeometry(upperShape,{depth:2.35,bevelEnabled:false,curveSegments:14});
-  upGeo.translate(0,0,-1.175);upGeo.rotateY(Math.PI/2);
-  const upMesh=new T.Mesh(upGeo,romanAshlarMat);upMesh.castShadow=upMesh.receiveShadow=true;bay.add(upMesh);
-  const upRingGeo=new T.TorusGeometry(rUp+.18,.22,6,14,Math.PI);upRingGeo.rotateY(Math.PI/2);
-  for(const cz of [-subHalf,subHalf]){
-   for(const side of [-1.18,1.18]){const ur=new T.Mesh(upRingGeo,cutTrimMat);ur.position.set(side,springUp,cz);bay.add(ur);}
-   const ku=new T.Mesh(box,cutTrimMat);ku.position.set(0,springUp+rUp+.22,cz);ku.scale.set(2.85,.82,.55);bay.add(ku);
-  }
-  const midPilaster=new T.Mesh(box,cutTrimMat);midPilaster.position.set(0,(tier1Y+deckY)*.5,0);midPilaster.scale.set(2.85,deckY-tier1Y-.6,1.35);bay.add(midPilaster);
-  // Upper cornice + water channel parapet walls + stone coping cap
-  const topBelt=new T.Mesh(box,cutTrimMat);topBelt.position.set(0,deckY+.15,0);topBelt.scale.set(3.25,.55,span+.6);bay.add(topBelt);
-  for(const side of [-1,1]){
-   const parapet=new T.Mesh(box,romanAshlarMat);parapet.position.set(side*1.12,deckY+1.05,0);parapet.scale.set(.48,1.65,span+.4);bay.add(parapet);
-   const cope=new T.Mesh(box,cutTrimMat);cope.position.set(side*1.12,deckY+1.94,0);cope.scale.set(.64,.24,span+.5);bay.add(cope);
-  }
-  // Lush hanging hillside ivy clusters draping down from the upper cornice
-  for(let v=0;v<6;v++){
-   const iz=(v-2.5)*(span*.17),ih=1.4+hash(i*17+v*9)*2.6;
-   part(bay,round,v%2?'#487542':'#5b8848',-1.42,deckY-.3-ih*.32,iz,.68,ih*.52,.92);
-   part(bay,round,'#6d994e',-1.52,deckY-.1-ih*.58,iz+.3,.44,ih*.35,.55);
-  }
- }
- // Glistening alpine canal water inside the aqueduct trough
- const aqCurve=new T.CatmullRomCurve3(aqPts.map(([x,z])=>V(x,deckY+1.45,z)));
- const wPos=[],wUv=[],wIdx=[],wSteps=60;
- for(let i=0;i<=wSteps;i++){
-  const t=i/wSteps,p=aqCurve.getPoint(t),tan=aqCurve.getTangent(t);
-  for(const side of [-.86,.86]){wPos.push(p.x-tan.z*side,p.y,p.z+tan.x*side);wUv.push(side>0?1:0,t*14);}
-  if(i){const k=i*2;wIdx.push(k-2,k-1,k,k-1,k+1,k);}
- }
- const aqWaterGeo=new T.BufferGeometry();
- aqWaterGeo.setAttribute('position',new T.Float32BufferAttribute(wPos,3));aqWaterGeo.setAttribute('uv',new T.Float32BufferAttribute(wUv,2));
- aqWaterGeo.setIndex(wIdx);aqWaterGeo.computeVertexNormals();
- aqueductWaterMat=new T.MeshStandardMaterial({color:'#4ca6ad',roughness:.16,metalness:.14,emissive:'#1d5662',emissiveIntensity:.28});
- aqGroup.add(new T.Mesh(aqWaterGeo,aqueductWaterMat));
+ // Warm glowing paper-lantern / shoji window material wired to dusk/night glow!
+ const shojiGlowMat=new T.MeshStandardMaterial({color:'#ffe5aa',emissive:'#ff9d36',emissiveIntensity:.35,roughness:.5});
+ beaconGlowMats.push([shojiGlowMat,.22,2.4]);
 
- // --- Dramatic Sunlit Cascading Waterfall Spilling from a Weathered Stone Sluice on Bay 2 of the Aqueduct! ---
- // Coordinates strictly x >= 47 m (well outside road clearance) pouring down into a foaming boulder plunge pool!
+ // --- LEFT: Five-Story Oriental Pagoda (五重塔) + Stepped White-Plaster Castle Keep (天守阁) ---
+ const tsushimaRidge=new T.Group(),tx=-64,tz=-136,ty=hillY(leftHills,tx,tz)-.6;
+ tsushimaRidge.position.set(tx,ty,tz);tsushimaRidge.rotation.y=.26;aqueductEstate.add(tsushimaRidge);
+
+ // Tapered Ishigaki (石垣) stone fortress foundation supporting both Pagoda and Castle Keep
+ const baseWall=new T.Mesh(new T.CylinderGeometry(16.5,20.8,9.5,4),romanAshlarMat);
+ baseWall.position.set(-4.5,-2.8,0);baseWall.rotation.y=Math.PI/4;baseWall.scale.set(1.25,1,.88);
+ baseWall.castShadow=baseWall.receiveShadow=true;tsushimaRidge.add(baseWall);
+ const baseRim=new T.Mesh(box,plasterWhiteMat);baseRim.position.set(-4.5,2.25,0);baseRim.scale.set(27.5,.85,18.8);tsushimaRidge.add(baseRim);
+
+ // 1. Towering Five-Story Pagoda (五重塔) at local (3.5, 2.6, 1.5)
+ const pagoda=new T.Group();pagoda.position.set(3.8,2.6,1.5);tsushimaRidge.add(pagoda);
+ const pgBase=new T.Mesh(box,romanAshlarMat);pgBase.position.y=1.1;pgBase.scale.set(9.4,2.2,9.4);pagoda.add(pgBase);
+ let curY=2.2;
+ for(let tier=0;tier<5;tier++){
+  const w=7.4-tier*.78,h=4.6-tier*.24,eaveW=w+3.8-tier*.28,eaveH=1.95-tier*.08;
+  // Core shoji plaster walls + vermilion corner & center pillars + balcony rail
+  const core=new T.Mesh(box,plasterWhiteMat);core.position.y=curY+h*.5;core.scale.set(w*.84,h,w*.84);
+  core.castShadow=core.receiveShadow=true;pagoda.add(core);
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+   const colP=new T.Mesh(cyl,vermilionMat);colP.position.set(sx*w*.44,curY+h*.5,sz*w*.44);colP.scale.set(.24,h+.1,.24);pagoda.add(colP);
+  }
+  // Glowing warm shoji door/window facing the road
+  const win=new T.Mesh(box,shojiGlowMat);win.position.set(0,curY+h*.46,w*.43);win.scale.set(w*.34,h*.55,.16);pagoda.add(win);
+  // Vermilion balcony rail around each story
+  const rail=new T.Mesh(box,vermilionMat);rail.position.y=curY+.55;rail.scale.set(w*1.04,.35,w*1.04);pagoda.add(rail);
+  // Sweeping curved upturned dark-clay tiled pagoda eave roof!
+  const roofGeo=makeCurvedEaveRoof(eaveW,w*.76,eaveH,eaveW,w*.76,.65-tier*.06);
+  const roofM=new T.Mesh(roofGeo,orientalTileMat);roofM.position.y=curY+h-.25;roofM.castShadow=true;pagoda.add(roofM);
+  // Pale timber under-eave soffit accent
+  const soffit=new T.Mesh(box,vermilionMat);soffit.position.y=curY+h-.32;soffit.scale.set(w*1.06,.24,w*1.06);pagoda.add(soffit);
+  curY+=h+eaveH*.68;
+ }
+ // Tall gilded bronze Sorin (相轮 / 九轮) spire crowning the five-story pagoda!
+ const spireBase=new T.Mesh(box,agedCopperMat);spireBase.position.y=curY+.6;spireBase.scale.set(1.8,1.2,1.8);pagoda.add(spireBase);
+ const spireRod=new T.Mesh(cyl,warmBrassMat);spireRod.position.y=curY+5.2;spireRod.scale.set(.22,9.2,.22);pagoda.add(spireRod);
+ for(let r=0;r<7;r++){
+  const ring=new T.Mesh(new T.TorusGeometry(.58-r*.04,.08,6,14),warmBrassMat);
+  ring.position.y=curY+2.4+r*.72;ring.rotation.x=Math.PI/2;pagoda.add(ring);
+ }
+ const jewel=new T.Mesh(round,warmBrassMat);jewel.position.y=curY+9.8;jewel.scale.set(.42,.62,.42);pagoda.add(jewel);
+
+ // 2. Stepped White-Plaster & Dark-Tile Samurai Castle Keep (天守阁) beside the Pagoda at (-11.5, 2.6, -2.5)
+ const keep=new T.Group();keep.position.set(-11.2,2.6,-2.4);tsushimaRidge.add(keep);
+ const keepBase=new T.Mesh(new T.CylinderGeometry(7.2,9.4,5.4,4),romanAshlarMat);
+ keepBase.position.y=2.2;keepBase.rotation.y=Math.PI/4;keepBase.castShadow=keepBase.receiveShadow=true;keep.add(keepBase);
+ let ky=4.8;
+ for(const [kw,kd,kh,rfH] of [[11.4,9.6,4.2,2.2],[8.8,7.4,3.6,2.0],[6.2,5.4,3.2,2.4]]){
+  const kWall=new T.Mesh(box,plasterWhiteMat);kWall.position.y=ky+kh*.5;kWall.scale.set(kw,kh,kd);
+  kWall.castShadow=kWall.receiveShadow=true;keep.add(kWall);
+  // Dark cedar timber structural belt + glowing lattice windows
+  const kBelt=new T.Mesh(box,cedarDarkMat);kBelt.position.y=ky+kh*.22;kBelt.scale.set(kw+.22,.42,kd+.22);keep.add(kBelt);
+  for(const wx of [-kw*.26,0,kw*.26]){
+   const kwM=new T.Mesh(box,shojiGlowMat);kwM.position.set(wx,ky+kh*.58,kd*.5+.06);kwM.scale.set(kw*.15,kh*.36,.12);keep.add(kwM);
+  }
+  const kRoofGeo=makeCurvedEaveRoof(kw+3.4,kw*.72,rfH,kd+3.0,kd*.72,.55);
+  const kRoof=new T.Mesh(kRoofGeo,orientalTileMat);kRoof.position.y=ky+kh-.18;kRoof.castShadow=true;keep.add(kRoof);
+  ky+=kh+rfH*.68;
+ }
+ // Ridge beam & twin gilded Shachihoko (金鯱) ornaments crowning the castle keep!
+ const kRidge=new T.Mesh(box,orientalTileMat);kRidge.position.y=ky+.55;kRidge.scale.set(5.4,.68,.85);keep.add(kRidge);
+ for(const sx of [-2.4,2.4]){
+  const shachi=new T.Mesh(new T.ConeGeometry(.38,1.35,8),warmBrassMat);shachi.position.set(sx,ky+1.35,0);keep.add(shachi);
+ }
+ addPennant(keep,-5.2,5.0,4.8,3.2,.88,'#c43828');
+ addPennant(keep,5.2,5.0,4.8,3.0,.82,'#c43828');
+
+ // --- RIGHT: Vermilion Mountain Torii Gate (朱红鸟居), Stone Lanterns, Cliff Waterfall & Lantern Viewing Pavilion ---
+ const shrineGroup=new T.Group();aqueductEstate.add(shrineGroup);
+ // 1. Grand Vermilion Mountain Torii Gate at (46, y, -64) facing the alpine road!
+ const torii=new T.Group(),txR=47,tzR=-64,tyR=hillY(rightHills,txR,tzR)-.3;
+ torii.position.set(txR,tyR,tzR);torii.rotation.y=-.58;shrineGroup.add(torii);
+ for(const sx of [-3.6,3.6]){
+  const stoneFt=new T.Mesh(cyl,romanAshlarMat);stoneFt.position.set(sx,.95,0);stoneFt.scale.set(.68,1.9,.68);torii.add(stoneFt);
+  const pillar=new T.Mesh(cyl,vermilionMat);pillar.position.set(sx,5.4,0);pillar.scale.set(.46,9.2,.46);pillar.castShadow=true;torii.add(pillar);
+  // Warm glowing carved stone lantern (石灯笼) flanking the Torii gate!
+  const lPost=new T.Mesh(cyl,romanAshlarMat);lPost.position.set(sx*1.55,1.4,1.2);lPost.scale.set(.32,2.8,.32);torii.add(lPost);
+  const lBox=new T.Mesh(box,shojiGlowMat);lBox.position.set(sx*1.55,3.1,1.2);lBox.scale.set(.78,.85,.78);torii.add(lBox);
+  const lCap=new T.Mesh(new T.ConeGeometry(.92,.65,4),romanAshlarMat);lCap.position.set(sx*1.55,3.75,1.2);lCap.rotation.y=Math.PI/4;torii.add(lCap);
+ }
+ const nuki=new T.Mesh(box,vermilionMat);nuki.position.set(0,8.2,0);nuki.scale.set(9.8,.55,.52);torii.add(nuki);
+ const kasagi=new T.Mesh(box,vermilionMat);kasagi.position.set(0,9.85,0);kasagi.scale.set(11.6,.68,.88);torii.add(kasagi);
+ const kasagiTop=new T.Mesh(box,orientalTileMat);kasagiTop.position.set(0,10.28,0);kasagiTop.scale.set(12.2,.32,1.02);torii.add(kasagiTop);
+ const plaque=new T.Mesh(box,darkIronMat);plaque.position.set(0,9.0,0);plaque.scale.set(1.15,1.45,.28);torii.add(plaque);
+ const plaqueGold=new T.Mesh(box,warmBrassMat);plaqueGold.position.set(0,9.0,.16);plaqueGold.scale.set(.52,.95,.06);torii.add(plaqueGold);
+
+ // 2. Cliffside Vermilion Viewing Pavilion (悬崖飞檐亭) + Dramatic Cascading Mountain Waterfall!
+ const pxR=58,pzR=-102,pyR=hillY(rightHills,pxR,pzR)+2.8;
+ const pav=new T.Group();pav.position.set(pxR,pyR,pzR);pav.rotation.y=-.42;shrineGroup.add(pav);
+ const pavDeck=new T.Mesh(box,romanAshlarMat);pavDeck.position.y=-3.2;pavDeck.scale.set(13.5,8.2,10.5);pavDeck.castShadow=pavDeck.receiveShadow=true;pav.add(pavDeck);
+ const pavFloor=new T.Mesh(box,cedarDarkMat);pavFloor.position.y=1.1;pavFloor.scale.set(14.2,.55,11.2);pav.add(pavFloor);
+ for(const sx of [-5.8,-2.0,2.0,5.8])for(const sz of [-4.2,4.2]){
+  const pCol=new T.Mesh(cyl,vermilionMat);pCol.position.set(sx,3.8,sz);pCol.scale.set(.26,5.2,.26);pCol.castShadow=true;pav.add(pCol);
+ }
+ // Curved overhanging pavilion roof + warm glowing hanging temple lanterns!
+ const pavRoof=new T.Mesh(makeCurvedEaveRoof(17.5,8.2,3.8,14.2,6.2,.82),orientalTileMat);
+ pavRoof.position.y=6.2;pavRoof.castShadow=true;pav.add(pavRoof);
+ const pavRidge=new T.Mesh(box,warmBrassMat);pavRidge.position.y=10.1;pavRidge.scale.set(8.6,.48,.58);pav.add(pavRidge);
+ for(const lx of [-3.8,0,3.8]){
+  const lant=new T.Mesh(round,shojiGlowMat);lant.position.set(lx,5.4,4.4);lant.scale.set(.52,.78,.52);pav.add(lant);
+ }
+ addPennant(pav,-6.6,2.0,4.6,2.8,.75,'#c43828');
+
+ // Dramatic Sunlit Mountain Waterfall spilling past the cliff pavilion into a foaming mossy boulder basin!
  {
-  const sx=54.6,sz=-82.0,topY=deckY+1.32,botY=Math.max(4.5,hillY(rightHills,sx-4.5,sz-1.2)-.2);
-  // Carved cut-stone overflow sluice lip jutting from the valley face of the aqueduct parapet
-  const sluice=new T.Mesh(box,cutTrimMat);sluice.position.set(sx-1.55,topY-.18,sz);sluice.rotation.y=.28;sluice.scale.set(2.2,.68,1.75);aqGroup.add(sluice);
-  // Parabolic cascading waterfall curtain geometry (curved outward from sluice to rocky plunge basin!)
+  const sx=54.5,sz=-88.0,topY=pyR+1.2,botY=Math.max(4.5,hillY(rightHills,sx-6.5,sz-1.2)-.2);
   const wfPos=[],wfUv=[],wfIdx=[],rows=18,cols=8;
   for(let j=0;j<=rows;j++){
-   const v=j/rows,arcX=-1.8-v*3.6-Math.sin(v*Math.PI*.5)*.9,y=T.MathUtils.lerp(topY-.10,botY,v*v*.65+v*.35);
-   const spread=.62+v*1.45;
+   const v=j/rows,arcX=-1.4-v*4.8-Math.sin(v*Math.PI*.5)*1.1,y=T.MathUtils.lerp(topY,botY,v*v*.65+v*.35);
+   const spread=.95+v*1.85;
    for(let i=0;i<=cols;i++){
     const u=i/cols-.5,wave=.14*Math.sin(u*9+v*5)*v;
     wfPos.push(sx+arcX+wave,y,sz+u*spread*2);
@@ -2644,155 +2787,62 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
     float s2=sin(vUv.x*37.-vUv.y*16.+t*8.2)*.5+.5;
     float streak=smoothstep(.28,.88,s1*.62+s2*.38);
     float plungeFoam=smoothstep(.68,1.,vUv.y)*(.65+.35*sin(vUv.x*18.+t*6.));
-    vec3 aqua=mix(vec3(.26,.64,.70),vec3(.09,.22,.32),night*.8);
+    vec3 aqua=mix(vec3(.24,.62,.68),vec3(.09,.22,.32),night*.8);
     vec3 froth=mix(vec3(.92,.97,.98)*mix(vec3(1.),sunCol,.35),vec3(.42,.54,.68),night*.75);
     vec3 colOut=mix(aqua,froth,clamp(streak*.72+plungeFoam*.65,0.,1.));
     float fogD=length(cameraPosition-vW);float fogF=1.-exp(-(fogD*.004)*(fogD*.004));
     colOut=mix(colOut,skyLow,clamp(fogF,0.,1.));
     float alpha=edge*(.58+streak*.30+plungeFoam*.18)*smoothstep(0.,.06,vUv.y)*smoothstep(1.,.92,vUv.y)*.92*smoothstep(.10,1.,estateCov);
     gl_FragColor=vec4(colOut,alpha);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
    }`
   });
-  const wfMesh=new T.Mesh(wfGeo,aqWaterfallMat);wfMesh.renderOrder=2;aqGroup.add(wfMesh);
-  // Foaming rocky plunge basin + mossy boulders catching the waterfall mist at the slope foot!
-  const poolDisk=new T.Mesh(new T.CircleGeometry(3.8,20),aqueductWaterMat);
-  poolDisk.rotation.x=-Math.PI/2;poolDisk.position.set(sx-5.6,botY+.18,sz);aqGroup.add(poolDisk);
-  const foamRing=new T.Mesh(new T.RingGeometry(.8,3.2,20),new T.MeshStandardMaterial({color:'#dceeea',roughness:.82,transparent:true,opacity:.72}));
-  foamRing.rotation.x=-Math.PI/2;foamRing.position.set(sx-5.6,botY+.24,sz);aqGroup.add(foamRing);
+  const wfMesh=new T.Mesh(wfGeo,aqWaterfallMat);wfMesh.renderOrder=2;shrineGroup.add(wfMesh);
+  aqueductWaterMat=new T.MeshStandardMaterial({color:'#3c909c',roughness:.18,metalness:.14,emissive:'#184a56',emissiveIntensity:.25});
+  const poolDisk=new T.Mesh(new T.CircleGeometry(4.4,20),aqueductWaterMat);
+  poolDisk.rotation.x=-Math.PI/2;poolDisk.position.set(sx-6.5,botY+.18,sz);shrineGroup.add(poolDisk);
+  const foamRing=new T.Mesh(new T.RingGeometry(.9,3.6,20),new T.MeshStandardMaterial({color:'#dceeea',roughness:.82,transparent:true,opacity:.72}));
+  foamRing.rotation.x=-Math.PI/2;foamRing.position.set(sx-6.5,botY+.24,sz);shrineGroup.add(foamRing);
   for(let rb=0;rb<7;rb++){
-   const ba=rb*tau/7+.4,br=3.4+hash(rb*19)*1.1;
+   const ba=rb*tau/7+.4,br=3.8+hash(rb*19)*1.2;
    const bRock=new T.Mesh(new T.IcosahedronGeometry(1,1),castleCrag.material);
-   bRock.position.set(sx-5.6+Math.cos(ba)*br,botY+.35,sz+Math.sin(ba)*br);
-   bRock.scale.set(1.2+hash(rb*11)*.9,.85+hash(rb*23)*.65,1.1+hash(rb*17)*.8);bRock.rotation.y=ba;aqGroup.add(bRock);
+   bRock.position.set(sx-6.5+Math.cos(ba)*br,botY+.35,sz+Math.sin(ba)*br);
+   bRock.scale.set(1.3+hash(rb*11)*.9,.9+hash(rb*23)*.65,1.2+hash(rb*17)*.8);bRock.rotation.y=ba;shrineGroup.add(bRock);
   }
  }
 
- // --- LEFT: Pine-Ridge Romanesque Abbey Campanile (Double-Arched Bifora Windows + True Arched Cloister) ---
- const abbeyRidge=new T.Group(),tx=-64,tz=-136,ty=hillY(leftHills,tx,tz)-.6;
- abbeyRidge.position.set(tx,ty,tz);abbeyRidge.rotation.y=.28;aqueductEstate.add(abbeyRidge);
- // Terraced stone masonry bastion + stepped buttresses
- const platform=new T.Mesh(box,romanAshlarMat);platform.position.set(-2.5,-3.0,0);platform.scale.set(27,8.4,20);
- platform.castShadow=platform.receiveShadow=true;abbeyRidge.add(platform);
- const platCoping=new T.Mesh(box,cutTrimMat);platCoping.position.set(-2.5,1.3,0);platCoping.scale.set(27.8,.55,20.8);abbeyRidge.add(platCoping);
- for(let b=-2;b<=2;b++){const bt=new T.Mesh(box,romanAshlarMat);bt.position.set(-2.5+b*5.2,-2.5,10.2);bt.scale.set(1.4,7.4,1.3);abbeyRidge.add(bt);}
- // Tall slender Romanesque Campanile with stone quoins, string-courses & corbel frieze
- const shaft=new T.Mesh(box,romanAshlarMat);shaft.position.set(0,14.0,0);shaft.scale.set(6.4,26.8,6.4);
- shaft.castShadow=shaft.receiveShadow=true;abbeyRidge.add(shaft);
- for(const sx of [-3.18,3.18])for(const sz of [-3.18,3.18]){
-  const quoin=new T.Mesh(box,cutTrimMat);quoin.position.set(sx,14.0,sz);quoin.scale.set(.68,27.0,.68);abbeyRidge.add(quoin);
- }
- for(const cy of [8.5,16.8,25.2,27.3]){
-  const course=new T.Mesh(box,cutTrimMat);course.position.set(0,cy,0);course.scale.set(7.25,.58,7.25);abbeyRidge.add(course);
- }
- // Recessed double-arched Bifora windows on front & right faces of tower (with central marble colonnette + stone sill!)
- for(const [wy,ang] of [[12.6,0],[21.0,0],[21.0,Math.PI/2]]){
-  const bif=new T.Group();bif.position.set(Math.sin(ang)*3.26,wy,Math.cos(ang)*3.26);bif.rotation.y=ang;abbeyRidge.add(bif);
-  const sill=new T.Mesh(box,cutTrimMat);sill.position.set(0,-1.45,.12);sill.scale.set(2.55,.32,.48);bif.add(sill);
-  for(const side of [-.56,.56]){
-   part(bif,box,'#457077',side,-.1,0,.84,2.4,.14);
-   const miniArch=new T.Mesh(new T.TorusGeometry(.44,.12,6,10,Math.PI),cutTrimMat);miniArch.position.set(side,1.08,.06);bif.add(miniArch);
-  }
-  const colMid=new T.Mesh(cyl,cutTrimMat);colMid.position.set(0,-.1,.08);colMid.scale.set(.13,2.55,.13);bif.add(colMid);
- }
- // Open arched stone belfry (4 faces with true semicircular arches!)
- const belfryArchShape=new T.Shape();
- belfryArchShape.moveTo(-3.2,0);belfryArchShape.lineTo(-3.2,6.2);belfryArchShape.lineTo(3.2,6.2);belfryArchShape.lineTo(3.2,0);
- belfryArchShape.lineTo(1.75,0);belfryArchShape.lineTo(1.75,3.3);belfryArchShape.absarc(0,3.3,1.75,0,Math.PI,false);belfryArchShape.lineTo(-1.75,0);belfryArchShape.closePath();
- const belfryWallGeo=new T.ExtrudeGeometry(belfryArchShape,{depth:.72,bevelEnabled:false,curveSegments:12});belfryWallGeo.translate(0,0,-.36);
- for(let f=0;f<4;f++){
-  const bw=new T.Mesh(belfryWallGeo,romanAshlarMat);bw.position.set(Math.sin(f*Math.PI/2)*2.85,27.5,Math.cos(f*Math.PI/2)*2.85);
-  bw.rotation.y=f*Math.PI/2;bw.castShadow=true;abbeyRidge.add(bw);
- }
- // Stepped eaves cornice + corbel dentils + bronze bell + warm evening belfry lamp
- const belfryRoofBase=new T.Mesh(box,cutTrimMat);belfryRoofBase.position.set(0,33.9,0);belfryRoofBase.scale.set(7.6,.82,7.6);abbeyRidge.add(belfryRoofBase);
- part(abbeyRidge,new T.ConeGeometry(1.18,1.95,12),'#b8924e',0,30.3,0,1,1,1);
- const belfryLanternMat=new T.MeshStandardMaterial({color:'#ffe4a8',emissive:'#ffae42',emissiveIntensity:.35,roughness:.5});
- beaconGlowMats.push([belfryLanternMat,.25,2.6]);
- const belfryLamp=new T.Mesh(round,belfryLanternMat);belfryLamp.position.set(0,31.0,0);belfryLamp.scale.set(1.25,1.35,1.25);abbeyRidge.add(belfryLamp);
- // Steep terracotta pyramid spire with oxidized-copper ridge hip & gilded cross
- const spire=new T.Mesh(new T.ConeGeometry(5.65,11.2,4),tiledRoof);spire.position.set(0,39.8,0);spire.rotation.y=Math.PI/4;
- spire.castShadow=true;abbeyRidge.add(spire);
- const spireCap=new T.Mesh(new T.ConeGeometry(1.15,2.4,4),agedCopperMat);spireCap.position.set(0,44.8,0);spireCap.rotation.y=Math.PI/4;abbeyRidge.add(spireCap);
- const finial=new T.Mesh(cyl,warmBrassMat);finial.position.set(0,46.9,0);finial.scale.set(.13,2.4,.13);abbeyRidge.add(finial);
- const crossBar=new T.Mesh(box,warmBrassMat);crossBar.position.set(0,47.4,0);crossBar.scale.set(1.35,.16,.16);abbeyRidge.add(crossBar);
- addPennant(abbeyRidge,-14.8,14.8,-2.2,3.4,.85,'#b54d3c');
-
- // Adjacent Vaulted Romanesque Chapel Nave with true triangular gables, stone rose window & glowing lancets
- const nave=new T.Mesh(box,stationLime);nave.position.set(-10.8,5.6,-2.2);nave.scale.set(15.2,9.2,8.8);
- nave.castShadow=nave.receiveShadow=true;abbeyRidge.add(nave);
- const chapGable=new T.Shape();chapGable.moveTo(-4.4,0);chapGable.lineTo(4.4,0);chapGable.lineTo(0,3.6);chapGable.closePath();
- const chapGableGeo=new T.ShapeGeometry(chapGable);
- for(const side of [-1,1]){
-  const gb=new T.Mesh(chapGableGeo,stationLime);gb.position.set(-10.8+side*7.6,10.2,-2.2);gb.rotation.y=side>0?Math.PI/2:-Math.PI/2;abbeyRidge.add(gb);
-  const slopeRoof=new T.Mesh(box,tiledRoof);slopeRoof.position.set(-10.8,12.1,-2.2+side*2.45);slopeRoof.scale.set(16.6,.48,6.2);
-  slopeRoof.rotation.x=side*.62;slopeRoof.castShadow=true;abbeyRidge.add(slopeRoof);
- }
- // Stone ridge coping & glowing stained-glass chapel rose window facing the valley + gilded campanile clock face!
- const chapRidge=new T.Mesh(box,cutTrimMat);chapRidge.position.set(-10.8,14.1,-2.2);chapRidge.scale.set(16.8,.42,.52);abbeyRidge.add(chapRidge);
- const roseRing=new T.Mesh(new T.TorusGeometry(1.45,.22,6,18),cutTrimMat);roseRing.position.set(-10.8,7.4,2.3);abbeyRidge.add(roseRing);
- const roseGlowMat=new T.MeshStandardMaterial({color:'#5a7c82',emissive:'#f4a246',emissiveIntensity:.22,roughness:.45});
- beaconGlowMats.push([roseGlowMat,.16,2.1]);
- const rosePane=new T.Mesh(new T.CircleGeometry(1.35,16),roseGlowMat);rosePane.position.set(-10.8,7.4,2.24);abbeyRidge.add(rosePane);
- // Ornate gilded dial clock on the Campanile shaft facing the alpine road
- const clockRim=new T.Mesh(new T.TorusGeometry(1.55,.16,6,20),warmBrassMat);clockRim.position.set(0,16.8,3.28);abbeyRidge.add(clockRim);
- const clockFace=part(abbeyRidge,new T.CircleGeometry(1.45,18),'#f2e6c4',0,16.8,3.24,1,1,1);
- part(abbeyRidge,box,'#343d3e',0,17.25,3.30,.12,.95,.05);part(abbeyRidge,box,'#343d3e',.38,16.8,3.30,.75,.12,.05);
- for(let s=0;s<4;s++){const sp=new T.Mesh(box,cutTrimMat);sp.position.set(-10.8,7.4,2.32);sp.rotation.z=s*Math.PI/4;sp.scale.set(.14,2.7,.12);abbeyRidge.add(sp);}
- for(const wx of [-15.8,-13.5,-8.1,-5.8]){
-  part(abbeyRidge,box,'#457077',wx,6.2,2.26,.92,2.45,.14);
-  const la=new T.Mesh(new T.TorusGeometry(.48,.13,6,10,Math.PI),cutTrimMat);la.position.set(wx,7.42,2.30);abbeyRidge.add(la);
-  const ls=new T.Mesh(box,cutTrimMat);ls.position.set(wx,4.9,2.34);ls.scale.set(1.22,.24,.32);abbeyRidge.add(ls);
- }
- // True 5-bay arched Romanesque Cloister Gallery along the valley rim!
- const cloisterShape=new T.Shape();
- cloisterShape.moveTo(0,0);cloisterShape.lineTo(0,5.2);cloisterShape.lineTo(15.5,5.2);cloisterShape.lineTo(15.5,0);
- for(let b=4;b>=0;b--){
-  const cx=1.55+b*3.1;
-  cloisterShape.lineTo(cx+1.15,0);cloisterShape.lineTo(cx+1.15,2.75);
-  cloisterShape.absarc(cx,2.75,1.15,0,Math.PI,false);cloisterShape.lineTo(cx-1.15,0);
- }
- cloisterShape.closePath();
- const cloisterGeo=new T.ExtrudeGeometry(cloisterShape,{depth:.75,bevelEnabled:false,curveSegments:10});
- const cloisterWall=new T.Mesh(cloisterGeo,romanAshlarMat);cloisterWall.position.set(-17.8,1.2,4.8);cloisterWall.castShadow=true;abbeyRidge.add(cloisterWall);
- const cloisterRoof=new T.Mesh(box,tiledRoof);cloisterRoof.position.set(-10.0,6.8,4.3);cloisterRoof.scale.set(16.6,.38,3.6);
- cloisterRoof.rotation.x=.28;cloisterRoof.castShadow=true;abbeyRidge.add(cloisterRoof);
-
- // Plant 56 feathery spruces + 24 painted broadleaf portraits across both slopes of Chapter 2 (strictly |x| >= 35 m).
- const ch2Pines=[],ch2Broad=[];
+ // Plant lush windswept Japanese pines + vibrant crimson-gold Tsushima Maple Groves across both slopes!
+ const ch2Pines=[],ch2Maples=[];
  for(let i=0;i<34;i++){
-  const a=hash(i*53+7)*tau,r=.28+.66*hash(i*61+11),hIdx=i%leftHills.length;
+  const a=hash(i*53+7)*tau,r=.30+.64*hash(i*61+11),hIdx=i%leftHills.length;
   const [cx,,cz,rx,,rz]=leftHills[hIdx],px=cx+Math.cos(a)*rx*r,pz=cz+Math.sin(a)*rz*r;
-  if(px>-35||Math.hypot(px-tx,pz-tz)<17)continue;
-  ch2Pines.push([px,hillY(leftHills,px,pz)-.35,pz,5.8+hash(i*37)*5.8]);
+  if(px>-36||Math.hypot(px-tx,pz-tz)<21)continue;
+  if(i%3===0)ch2Maples.push([px,hillY(leftHills,px,pz)-.25,pz,.85+hash(i*23)*.55]);
+  else ch2Pines.push([px,hillY(leftHills,px,pz)-.35,pz,5.8+hash(i*37)*5.8]);
  }
- for(let i=0;i<24;i++){
-  const a=hash(i*71+19)*tau,r=.26+.66*hash(i*83+23),hIdx=i%rightHills.length;
+ for(let i=0;i<28;i++){
+  const a=hash(i*71+19)*tau,r=.28+.64*hash(i*83+23),hIdx=i%rightHills.length;
   const [cx,,cz,rx,,rz]=rightHills[hIdx],px=cx+Math.cos(a)*rx*r,pz=cz+Math.sin(a)*rz*r;
-  if(px<36)continue;
-  if(i%3===0)ch2Broad.push([px,hillY(rightHills,px,pz)-.25,pz,.75+hash(i*29)*.55]);
+  if(px<37||Math.hypot(px-pxR,pz-pzR)<13||Math.hypot(px-txR,pz-tzR)<10)continue;
+  if(i%2===0)ch2Maples.push([px,hillY(rightHills,px,pz)-.25,pz,.80+hash(i*29)*.55]);
   else ch2Pines.push([px,hillY(rightHills,px,pz)-.35,pz,5.2+hash(i*41)*5.2]);
  }
- for(let i=0;i<14;i++){
-  const a=hash(i*89+13)*tau,r=.35+.55*hash(i*97),h=leftHills[i%2];
-  const px=h[0]+Math.cos(a)*h[3]*r,pz=h[2]+Math.sin(a)*h[5]*r;
-  if(px>-36||Math.hypot(px-tx,pz-tz)<16)continue;
-  ch2Broad.push([px,hillY(leftHills,px,pz)-.25,pz,.80+hash(i*19)*.55]);
- }
- buildConiferSet(aqueductEstate,ch2Pines);
- buildPortraitGrove(aqueductEstate,ch2Broad);
+ buildConiferSet(aqueductEstate,ch2Pines,'#25443a','#3d6148','#748b5c');
+ buildMapleGrove(aqueductEstate,ch2Maples);
 }
 
 // =========================================================================
-// CHAPTER 3: WEATHERED CLIFF LIGHTHOUSE (LEFT) + TURQUOISE TARN & SWISS CHALET VILLAGE (RIGHT)
-// Strictly |x| >= 31 m for 100% road clearance on every bend.
+// CHAPTER 3 ("布里吉斯湾"): DEATH STRANDING NEAR-FUTURE ICELANDIC EXPEDITION WORLD
+// Left: Dark Basalt Cliff + Brutalist Concrete Distribution Center Bastion + 3 Skeletal Chiral Relay Towers + Futuristic Bridges Beacon Tower!
+// Right: Concrete Y-Pier Bridges Elevated Highway Viaduct with Cyan Holo-Pylons + Hexagonal Glass Timefall Shelters + Dark Glacial Lake & Survey Vessel!
+// Strictly |x| >= 35 m for 100% road clearance on every bend.
 // =========================================================================
 {
  const cliffHills=[[-68,-5,-142,33,24,34],[-56,-4,-104,22,12,22],[-84,-5,-170,28,18,26]];
  const lakeHills=[[84,-5,-142,34,23,38],[94,-5,-88,28,15,32],[74,-5,-168,26,16,24]];
- for(const [x,y,z,rx,ry,rz] of cliffHills)part(lighthouseEstate,bluff,'#7caa50',x,y,z,rx,ry,rz);
- for(const [x,y,z,rx,ry,rz] of lakeHills)part(lighthouseEstate,bluff,'#92b25b',x,y,z,rx,ry,rz);
+ // Mossy Icelandic olive-slate highlands hills!
+ const icelandMossMat=new T.MeshStandardMaterial({color:'#5d724c',roughness:.96,metalness:0,envMapIntensity:.16});
+ for(const [x,y,z,rx,ry,rz] of cliffHills){const m=new T.Mesh(bluff,icelandMossMat);m.position.set(x,y,z);m.scale.set(rx,ry,rz);m.receiveShadow=true;lighthouseEstate.add(m);}
+ for(const [x,y,z,rx,ry,rz] of lakeHills){const m=new T.Mesh(bluff,icelandMossMat);m.position.set(x,y,z);m.scale.set(rx,ry,rz);m.receiveShadow=true;lighthouseEstate.add(m);}
  const hillY=(hills,x,z)=>{
   let best=-4;
   for(const [cx,cy,cz,rx,ry,rz] of hills){
@@ -2802,102 +2852,150 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
   return best;
  };
 
- // Painterly alpine meadow plots, dry-stone terrace walls & rocky cliff strata.
- buildHillPlot(lighthouseEstate,lakeHills,hillY,[[78,-126,15,7.5,'#b8ad67'],[88,-96,13,7,'#a6b565'],[72,-154,14,6.5,'#c4b16e']]);
- buildDryTerrace(lighthouseEstate,lakeHills,hillY,[[74,-120,18,1.2,-.36],[84,-86,15,1.1,-.62]]);
- buildDryTerrace(lighthouseEstate,cliffHills,hillY,[[-58,-122,16,1.3,.32]]);
-
- // --- LEFT: Layered Limestone Promontory + High-Craft Banded Lighthouse & Keeper's Keep ---
- const lhGroup=new T.Group(),lx=-62,lz=-138,ly=hillY(cliffHills,lx,lz)-.8;
- lhGroup.position.set(lx,ly,lz);lighthouseEstate.add(lhGroup);
- // Multi-tiered striated limestone cliff promontory (sculpted crags + weathered stone retaining buttresses)
+ // --- LEFT: Dark Basalt Promontory + Brutalist Bridges Distribution Center + 3 Skeletal Relay Towers + Sci-Fi Beacon ---
+ const dsCliff=new T.Group(),lx=-62,lz=-138,ly=hillY(cliffHills,lx,lz)-.8;
+ dsCliff.position.set(lx,ly,lz);lighthouseEstate.add(dsCliff);
+ // Jagged dark Icelandic basalt cliff outcrops
  const cliffOutcrops=[
-  [0,-4.5,1.5,14.5,9.5,13.5,0],[-9.5,-5.8,-5.5,13,9.2,11.5,.6],[7.5,-6.4,4.8,10.5,8.2,10.5,1.3],
-  [-4.2,-8.2,9.2,9.5,6.2,7.8,2.1],[9.2,-9.0,-5.0,8.5,6.5,8.2,2.8],[-14.5,-8.5,3.5,9.5,6.0,8.5,.9]
+  [0,-4.5,1.5,14.5,9.5,13.5,0],[-11.5,-5.8,-5.5,14,9.2,12.5,.6],[8.5,-6.4,4.8,11.5,8.2,10.5,1.3],
+  [-4.2,-8.2,9.2,10.5,6.2,7.8,2.1],[9.2,-9.0,-5.0,9.5,6.5,8.2,2.8],[-16.5,-8.5,3.5,10.5,6.0,8.5,.9]
  ];
  for(const [rx,ry,rz,sx,sy,sz,rot] of cliffOutcrops){
-  const cr=new T.Mesh(new T.IcosahedronGeometry(1,2),castleCrag.material);
-  cr.position.set(rx,ry,rz);cr.scale.set(sx,sy,sz);cr.rotation.y=rot;cr.castShadow=cr.receiveShadow=true;lhGroup.add(cr);
+  const cr=new T.Mesh(new T.IcosahedronGeometry(1,2),basaltRockMat);
+  cr.position.set(rx,ry,rz);cr.scale.set(sx,sy,sz);cr.rotation.y=rot;cr.castShadow=cr.receiveShadow=true;dsCliff.add(cr);
  }
- // Stepped octagonal ashlar bastion plinth + stone cornice ring + arched entry porch
- const plinth=new T.Mesh(new T.CylinderGeometry(5.0,6.2,6.8,8),romanAshlarMat);plinth.position.y=3.1;
- plinth.castShadow=plinth.receiveShadow=true;lhGroup.add(plinth);
- const plinthTrim=new T.Mesh(new T.CylinderGeometry(5.4,5.2,.75,8),cutTrimMat);plinthTrim.position.y=6.5;lhGroup.add(plinthTrim);
- // Arched stone entrance doorway facing the valley road
- const doorFrame=new T.Mesh(box,cutTrimMat);doorFrame.position.set(2.4,5.4,4.4);doorFrame.rotation.y=.48;doorFrame.scale.set(2.2,3.1,1.3);lhGroup.add(doorFrame);
- const doorWood=new T.Mesh(box,stationOak);doorWood.position.set(2.55,5.2,4.7);doorWood.rotation.y=.48;doorWood.scale.set(1.4,2.4,.9);lhGroup.add(doorWood);
- // Cream & crimson weathered stone masonry bands
- const bandSpecs=[[6.6,12.4,4.42,3.92,lhCreamMat],[12.4,17.0,3.92,3.54,lhRedMat],[17.0,22.4,3.54,3.12,lhCreamMat],[22.4,26.8,3.12,2.76,lhRedMat],[26.8,29.5,2.76,2.60,lhCreamMat]];
- for(const [y0,y1,r0,r1,mat] of bandSpecs){
-  const seg=new T.Mesh(new T.CylinderGeometry(r1,r0,y1-y0,24),mat);seg.position.y=(y0+y1)*.5;
-  seg.castShadow=seg.receiveShadow=true;lhGroup.add(seg);
+
+ // 1. Brutalist Poured-Concrete Distribution Center Bunker Bastion perched on the basalt ridge!
+ const bunker=new T.Group();bunker.position.set(-12.5,2.2,-6.5);bunker.rotation.y=.38;dsCliff.add(bunker);
+ const bCore=new T.Mesh(box,bridgesConcreteMat);bCore.position.y=3.2;bCore.scale.set(16.5,8.2,11.8);bCore.castShadow=bCore.receiveShadow=true;bunker.add(bCore);
+ const bWing=new T.Mesh(box,bridgesConcreteMat);bWing.position.set(7.5,2.2,2.5);bWing.scale.set(6.8,6.2,8.4);bWing.castShadow=true;bunker.add(bWing);
+ // Slanted concrete armor buttresses + hazard trim + glowing Bridges-cyan access gate strip!
+ for(const bx of [-6.8,-2.2,2.2,6.8]){
+  const rib=new T.Mesh(box,bridgesConcreteMat);rib.position.set(bx,3.2,6.1);rib.rotation.x=-.14;rib.scale.set(1.25,8.0,1.4);bunker.add(rib);
  }
- // Stone-framed arched staircase windows with sills
- for(const [wy,ang] of [[10.2,.48],[16.8,-.32],[23.6,.56]]){
-  const wf=new T.Group();wf.position.set(Math.sin(ang)*3.88,wy,Math.cos(ang)*3.88);wf.rotation.y=ang;lhGroup.add(wf);
-  const fr=new T.Mesh(box,cutTrimMat);fr.scale.set(1.12,1.88,.26);wf.add(fr);
-  part(wf,box,'#457077',0,0,.08,.76,1.46,.16);
-  const sl=new T.Mesh(box,cutTrimMat);sl.position.set(0,-.96,.16);sl.scale.set(1.32,.22,.36);wf.add(sl);
+ const bHazard=new T.Mesh(box,hazardBandMat);bHazard.position.set(0,6.8,6.05);bHazard.scale.set(16.6,.75,.25);bunker.add(bHazard);
+ const bGateGlow=new T.Mesh(box,bridgesCyanMat);bGateGlow.position.set(0,2.5,6.02);bGateGlow.scale.set(5.4,1.2,.22);bunker.add(bGateGlow);
+ const bStatusStrip=new T.Mesh(box,bridgesCyanMat);bStatusStrip.position.set(-6.2,5.6,6.18);bStatusStrip.scale.set(.45,3.2,.25);bunker.add(bStatusStrip);
+ beaconGlowMats.push([bridgesCyanMat,.85,1.15]);
+ beaconGlowMats.push([bridgesAmberMat,.75,1.25]);
+
+ // 2. Three Skeletal Steel Chiral Relay & Communications Lattice Towers crowning the cliff!
+ function buildRelayTower(parent,rx,ry,rz,h){
+  const tw=new T.Group();tw.position.set(rx,ry,rz);parent.add(tw);
+  const pad=new T.Mesh(box,bridgesConcreteMat);pad.position.y=.8;pad.scale.set(4.6,2.2,4.6);tw.add(pad);
+  // 4 tapered steel corner legs + cross bracing
+  const botW=1.7,topW=.48;
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+   diagonal(tw,[sx*botW,1.6,sz*botW],[sx*topW,h,sz*topW],'#353f44',.18);
+  }
+  for(let lv=0;lv<4;lv++){
+   const t=lv/4,w=T.MathUtils.lerp(botW,topW,t)*2,y=1.8+t*(h-2.4);
+   const brace=new T.Mesh(box,darkIronMat);brace.position.y=y;brace.scale.set(w,.18,w);tw.add(brace);
+  }
+  // Vertical glowing Bridges-cyan chiral transmitter core + parabolic microwave dish + blinking amber summit light
+  const coreBar=new T.Mesh(cyl,bridgesCyanMat);coreBar.position.y=h*.55;coreBar.scale.set(.16,h*.75,.16);tw.add(coreBar);
+  const dish=new T.Mesh(new T.CylinderGeometry(1.15,.22,.65,12),bridgesAlloyMat);dish.position.set(.95,h*.78,.65);dish.rotation.set(.4,0,-Math.PI/2);tw.add(dish);
+  const beacon=new T.Mesh(round,bridgesAmberMat);beacon.position.y=h+.85;beacon.scale.setScalar(.48);tw.add(beacon);
  }
- // Molded corbel brackets supporting the overhanging observation balcony!
- for(let i=0;i<16;i++){
-  const a=i*tau/16,br=new T.Mesh(box,cutTrimMat);
-  br.position.set(Math.cos(a)*2.92,28.85,Math.sin(a)*2.92);br.rotation.y=-a;br.rotation.z=-.38;br.scale.set(1.15,.95,.36);lhGroup.add(br);
+ buildRelayTower(bunker,-5.2,7.2,-1.5,19.5);
+ buildRelayTower(bunker,5.5,7.2,-2.2,15.5);
+ buildRelayTower(dsCliff,10.5,1.5,-3.2,23.0);
+
+ // 3. Futuristic Brutalist Concrete & Titanium Bridges Coastal Beacon Tower (replaces rustic lighthouse!)
+ const plinth=new T.Mesh(new T.CylinderGeometry(4.8,6.4,7.2,8),bridgesConcreteMat);plinth.position.y=3.2;plinth.castShadow=plinth.receiveShadow=true;dsCliff.add(plinth);
+ const towerShaft=new T.Mesh(new T.CylinderGeometry(2.65,4.25,22.5,8),bridgesConcreteMat);towerShaft.position.y=17.8;towerShaft.castShadow=towerShaft.receiveShadow=true;dsCliff.add(towerShaft);
+ // Titanium armored vertical fins & glowing electric-cyan vertical telemetry ribs on the beacon tower!
+ for(let f=0;f<4;f++){
+  const a=f*Math.PI/2+Math.PI/4;
+  const fin=new T.Mesh(box,bridgesAlloyMat);fin.position.set(Math.cos(a)*3.55,17.2,Math.sin(a)*3.55);fin.rotation.y=-a;fin.scale.set(1.1,21.5,.52);dsCliff.add(fin);
+  const glowRib=new T.Mesh(box,bridgesCyanMat);glowRib.position.set(Math.cos(a)*4.08,18.2,Math.sin(a)*4.08);glowRib.rotation.y=-a;glowRib.scale.set(.18,16.5,.24);dsCliff.add(glowRib);
  }
- const deckDisc=new T.Mesh(new T.CylinderGeometry(3.95,3.15,1.15,24),cutTrimMat);deckDisc.position.y=29.85;deckDisc.castShadow=true;lhGroup.add(deckDisc);
- // Wrought-iron balustrade ring & vertical posts
- for(const ry of [30.85,31.48]){
-  const rail=new T.Mesh(new T.TorusGeometry(3.78,.09,6,28),darkIronMat);rail.position.y=ry;rail.rotation.x=Math.PI/2;lhGroup.add(rail);
+ const hazCollar=new T.Mesh(new T.CylinderGeometry(3.55,3.75,1.35,8),hazardBandMat);hazCollar.position.y=12.4;dsCliff.add(hazCollar);
+ // Overhanging armored steel observation deck + glowing cyan-gold Fresnel emitter ring + comms spire
+ const deckDisc=new T.Mesh(new T.CylinderGeometry(4.35,3.25,1.25,8),bridgesAlloyMat);deckDisc.position.y=29.6;deckDisc.castShadow=true;dsCliff.add(deckDisc);
+ const lhGlowMat=new T.MeshStandardMaterial({color:'#c8ffff',emissive:'#46e8ff',emissiveIntensity:.85,roughness:.18});
+ beaconGlowMats.push([lhGlowMat,.65,2.6]);
+ const lanternCore=new T.Mesh(new T.CylinderGeometry(2.15,2.15,3.2,12),lhGlowMat);lanternCore.position.y=32.0;dsCliff.add(lanternCore);
+ for(let i=0;i<8;i++){
+  const a=i*tau/8,mull=new T.Mesh(cyl,darkIronMat);mull.position.set(Math.cos(a)*2.42,32.0,Math.sin(a)*2.42);mull.scale.set(.12,3.4,.12);dsCliff.add(mull);
  }
- for(let i=0;i<16;i++){
-  const a=i*tau/16,post=new T.Mesh(cyl,darkIronMat);post.position.set(Math.cos(a)*3.75,30.92,Math.sin(a)*3.75);post.scale.set(.065,1.15,.065);lhGroup.add(post);
- }
- // Lantern room masonry base + multi-pane glass mullions + glowing Fresnel lens + oxidized-copper cupola
- const lanBase=new T.Mesh(new T.CylinderGeometry(2.42,2.48,1.15,16),lhRedMat);lanBase.position.y=30.9;lhGroup.add(lanBase);
- const lhGlowMat=new T.MeshStandardMaterial({color:'#fff3cc',emissive:'#ffbe54',emissiveIntensity:.65,roughness:.22});
- beaconGlowMats.push([lhGlowMat,.55,3.2]);
- const lanternCore=new T.Mesh(new T.CylinderGeometry(2.05,2.05,3.1,16),lhGlowMat);lanternCore.position.y=32.85;lhGroup.add(lanternCore);
- for(let i=0;i<10;i++){
-  const a=i*tau/10,mull=new T.Mesh(cyl,darkIronMat);mull.position.set(Math.cos(a)*2.28,32.85,Math.sin(a)*2.28);mull.scale.set(.095,3.3,.095);lhGroup.add(mull);
- }
- const lanRing=new T.Mesh(new T.TorusGeometry(2.30,.08,6,20),darkIronMat);lanRing.position.y=32.85;lanRing.rotation.x=Math.PI/2;lhGroup.add(lanRing);
- const cupola=new T.Mesh(new T.SphereGeometry(2.55,18,12,0,tau,0,Math.PI*.54),agedCopperMat);cupola.position.y=34.4;cupola.scale.set(1,1.18,1);lhGroup.add(cupola);
- const spireBall=new T.Mesh(round,warmBrassMat);spireBall.position.y=37.45;spireBall.scale.setScalar(.42);lhGroup.add(spireBall);
- const spireRod=new T.Mesh(cyl,warmBrassMat);spireRod.position.y=38.6;spireRod.scale.set(.09,2.3,.09);lhGroup.add(spireRod);
- // Slowly rotating dual volumetric lighthouse beams + spinning internal brass Fresnel reflector frame!
- lighthouseRotor=new T.Group();lighthouseRotor.position.set(0,32.9,0);lhGroup.add(lighthouseRotor);
+ const cupola=new T.Mesh(new T.CylinderGeometry(1.4,2.85,1.65,8),darkIronMat);cupola.position.y=34.4;dsCliff.add(cupola);
+ const spireRod=new T.Mesh(cyl,bridgesAlloyMat);spireRod.position.y=38.2;spireRod.scale.set(.12,6.2,.12);dsCliff.add(spireRod);
+ const spireTip=new T.Mesh(round,bridgesAmberMat);spireTip.position.y=41.4;spireTip.scale.setScalar(.36);dsCliff.add(spireTip);
+
+ // Rotating twin volumetric cyan-silver searchlight beams!
+ lighthouseRotor=new T.Group();lighthouseRotor.position.set(0,32.0,0);dsCliff.add(lighthouseRotor);
  for(const side of [-1,1]){
-  const lensRim=new T.Mesh(new T.TorusGeometry(1.15,.16,6,16),warmBrassMat);lensRim.position.set(0,0,side*1.92);lighthouseRotor.add(lensRim);
+  const lensRim=new T.Mesh(new T.TorusGeometry(1.18,.18,6,16),bridgesAlloyMat);lensRim.position.set(0,0,side*2.05);lighthouseRotor.add(lensRim);
  }
- const lhConeGeo=new T.CylinderGeometry(.55,7.2,52,18,1,true);lhConeGeo.translate(0,-26,0);lhConeGeo.rotateX(Math.PI/2+.04);
+ const lhConeGeo=new T.CylinderGeometry(.55,7.6,56,18,1,true);lhConeGeo.translate(0,-28,0);lhConeGeo.rotateX(Math.PI/2+.04);
  lighthouseBeamMat=new T.ShaderMaterial({
-  uniforms:{opacity:{value:.14},tint:{value:col('#ffe29e')}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+  uniforms:{opacity:{value:.16},tint:{value:col('#a8f4ff')}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
   vertexShader:`varying vec2 vUv;varying vec3 vN,vV;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec2 vUv;varying vec3 vN,vV;uniform float opacity;uniform vec3 tint;void main(){float t=1.-vUv.y;float f=pow(max(1e-4,abs(dot(normalize(vN),normalize(vV)))),1.6);float a=smoothstep(0.,.12,t)*pow(max(1e-4,1.-t),1.5);gl_FragColor=vec4(tint,f*a*opacity);}`
  });
  for(const dir of [0,Math.PI]){
   const beam=new T.Mesh(lhConeGeo,lighthouseBeamMat);beam.rotation.y=dir;beam.raycast=()=>{};beam.renderOrder=3;lighthouseRotor.add(beam);
  }
- // Signal mast with fluttering crimson maritime pennant beside the lighthouse
- addPennant(lhGroup,6.8,2.8,5.8,3.2,.82,'#c24c38');
 
- // Keeper's detailed alpine stone cottage with pitched gable, shutters, porch & chimney beside the lighthouse
- const keeper=new T.Group();keeper.position.set(-10.8,-1.0,-7.2);keeper.rotation.y=.35;lhGroup.add(keeper);
- const kBase=new T.Mesh(box,romanAshlarMat);kBase.position.y=-1.2;kBase.scale.set(8.8,3.6,6.6);kBase.castShadow=kBase.receiveShadow=true;keeper.add(kBase);
- const kw=new T.Mesh(box,stationLime);kw.position.y=2.8;kw.scale.set(8.4,5.0,6.2);kw.castShadow=kw.receiveShadow=true;keeper.add(kw);
- const kGable=new T.Shape();kGable.moveTo(-3.1,0);kGable.lineTo(3.1,0);kGable.lineTo(0,2.55);kGable.closePath();
- const kGableGeo=new T.ShapeGeometry(kGable);
- for(const side of [-1,1]){
-  const gb=new T.Mesh(kGableGeo,stationLime);gb.position.set(side*4.2,5.3,0);gb.rotation.y=side>0?Math.PI/2:-Math.PI/2;keeper.add(gb);
-  const kr=new T.Mesh(box,tiledRoof);kr.position.set(0,6.65,side*1.85);kr.scale.set(9.6,.36,4.7);kr.rotation.x=side*.62;kr.castShadow=true;keeper.add(kr);
- }
- const kChim=new T.Mesh(box,romanAshlarMat);kChim.position.set(2.8,7.6,-1.2);kChim.scale.set(1.15,3.4,1.15);keeper.add(kChim);
- for(const wx of [-2.2,2.2]){
-  part(keeper,box,'#457077',wx,3.1,3.14,1.15,1.45,.12);
-  for(const sd of [-1,1])part(keeper,box,'#4c7771',wx+sd*.78,3.1,3.16,.38,1.48,.08);
+ // --- RIGHT: Monumental Bridges Concrete Y-Pier Elevated Highway Viaduct + Hexagonal Timefall Shelters + Glacial Tarn! ---
+ // 1. Elevated Bridges Concrete Y-Pier Highway sweeping majestically across the right valley (strictly x >= 44 m!)
+ const hwyGroup=new T.Group();lighthouseEstate.add(hwyGroup);
+ const hwyPts=[[46,-42],[53,-70],[61,-98],[70,-126],[79,-154],[88,-180]];
+ const hwyDeckY=22.5;
+ for(let i=0;i<hwyPts.length;i++){
+  const [px,pz]=hwyPts[i],gnd=Math.max(-2,hillY(lakeHills,px,pz));
+  const pierH=hwyDeckY-gnd+1.5;
+  // Brutalist tapered Y-shaped split concrete pier (iconic Death Stranding highway silhouette!)
+  const stemH=pierH*.52;
+  const stem=new T.Mesh(new T.CylinderGeometry(1.85,2.65,stemH,4),bridgesConcreteMat);
+  stem.position.set(px,gnd+stemH*.5-1.2,pz);stem.rotation.y=Math.PI/4;stem.castShadow=stem.receiveShadow=true;hwyGroup.add(stem);
+  // Twin angled Y-arms bracing the elevated roadway deck
+  for(const side of [-1,1]){
+   const arm=diagonal(hwyGroup,[px,gnd+stemH-1.8,pz],[px+side*2.65,hwyDeckY-.8,pz],'#7d8689',1.45);
+   arm.material=bridgesConcreteMat;arm.castShadow=true;
+  }
+  const pierCap=new T.Mesh(box,bridgesConcreteMat);pierCap.position.set(px,hwyDeckY-.7,pz);pierCap.scale.set(7.4,1.3,3.2);hwyGroup.add(pierCap);
+  // Tall glowing electric-cyan Bridges holographic guide pylon rising above EVERY pier!
+  const pylonBase=new T.Mesh(box,darkIronMat);pylonBase.position.set(px-3.65,hwyDeckY+1.6,pz);pylonBase.scale.set(.58,2.2,.68);hwyGroup.add(pylonBase);
+  const holoPost=new T.Mesh(box,bridgesCyanMat);holoPost.position.set(px-3.65,hwyDeckY+4.4,pz);holoPost.scale.set(.26,3.8,.42);hwyGroup.add(holoPost);
+  const pierCyanBar=new T.Mesh(box,bridgesCyanMat);pierCyanBar.position.set(px-3.55,hwyDeckY-.7,pz);pierCyanBar.scale.set(.24,.38,1.8);hwyGroup.add(pierCyanBar);
+  if(i===hwyPts.length-1)continue;
+  const [nx,nz]=hwyPts[i+1],mx=(px+nx)*.5,mz=(pz+nz)*.5;
+  const dx=nx-px,dz=nz-pz,span=Math.hypot(dx,dz),ang=Math.atan2(dx,dz);
+  const deckSpan=new T.Group();deckSpan.position.set(mx,hwyDeckY,mz);deckSpan.rotation.y=ang;hwyGroup.add(deckSpan);
+  // Box-girder concrete highway slab + angled barrier parapets + yellow-black hazard stripe fascia!
+  const slab=new T.Mesh(box,bridgesConcreteMat);slab.position.y=.55;slab.scale.set(6.8,1.45,span+1.2);slab.castShadow=slab.receiveShadow=true;deckSpan.add(slab);
+  const hTrim=new T.Mesh(box,hazardBandMat);hTrim.position.set(-3.46,.55,0);hTrim.scale.set(.14,.92,span+.8);deckSpan.add(hTrim);
+  for(const side of [-3.25,3.25]){
+   const rail=new T.Mesh(box,bridgesConcreteMat);rail.position.set(side,1.65,0);rail.scale.set(.48,1.05,span+1.0);deckSpan.add(rail);
+   const railTop=new T.Mesh(box,bridgesAlloyMat);railTop.position.set(side,2.32,0);railTop.scale.set(.22,.22,span+1.0);deckSpan.add(railTop);
+  }
  }
 
- // --- RIGHT: Shimmering Turquoise Glacial Mountain Lake + Storybook Swiss Alpine Chalet Village ---
+ // 2. Modular Hexagonal Steel-and-Glass Timefall Weather Shelters (六边形气象避难亭) nestled by the road & lake!
+ function buildTimefallShelter(sx,sz,rot,sc=1){
+  const sy=Math.max(2.6,hillY(lakeHills,sx,sz)-.2),sh=new T.Group();
+  sh.position.set(sx,sy,sz);sh.rotation.y=rot;sh.scale.setScalar(sc);lighthouseEstate.add(sh);
+  const pad=new T.Mesh(new T.CylinderGeometry(5.8,6.6,2.2,6),bridgesConcreteMat);pad.position.y=-.5;pad.castShadow=pad.receiveShadow=true;sh.add(pad);
+  const lowerWall=new T.Mesh(new T.CylinderGeometry(5.1,5.2,2.2,6),bridgesAlloyMat);lowerWall.position.y=1.6;lowerWall.castShadow=true;sh.add(lowerWall);
+  // Glazed dark-teal hexagonal observation dome + structural titanium ribs + glowing cyan shelter entry strip!
+  const domeGlass=new T.Mesh(new T.CylinderGeometry(3.4,5.0,2.4,6),shelterGlassMat);domeGlass.position.y=3.85;sh.add(domeGlass);
+  const domeRoof=new T.Mesh(new T.CylinderGeometry(3.55,3.55,.45,6),bridgesAlloyMat);domeRoof.position.y=5.15;sh.add(domeRoof);
+  for(let k=0;k<6;k++){
+   const a=k*tau/6;
+   diagonal(sh,[Math.cos(a)*5.12,2.6,Math.sin(a)*5.12],[Math.cos(a)*3.48,5.1,Math.sin(a)*3.48],'#353f44',.22);
+  }
+  const entryTrim=new T.Mesh(box,bridgesCyanMat);entryTrim.position.set(0,2.4,4.85);entryTrim.scale.set(2.4,.28,.25);sh.add(entryTrim);
+  const hazStep=new T.Mesh(box,hazardBandMat);hazStep.position.set(0,.75,5.15);hazStep.scale.set(2.8,.45,1.2);sh.add(hazStep);
+  // Side comms antenna mast with blinking amber aviation light
+  const mast=new T.Mesh(cyl,darkIronMat);mast.position.set(-2.4,7.6,-1.6);mast.scale.set(.10,5.2,.10);sh.add(mast);
+  const tipL=new T.Mesh(round,bridgesAmberMat);tipL.position.set(-2.4,10.3,-1.6);tipL.scale.setScalar(.28);sh.add(tipL);
+ }
+ buildTimefallShelter(41,-51,-.35,1.02);
+ buildTimefallShelter(82,-124,-.72,1.18);
+
+ // 3. Shimmering Glacial Icelandic Lake + Steel Expedition Pier + Armored Bridges Survey Vessel!
  const lakeGeo=new T.CircleGeometry(28,44);lakeGeo.rotateX(-Math.PI/2);
  lakeWaterMat=new T.ShaderMaterial({
   uniforms:{t:grassClock,skyTop:{value:col('#5daee0')},skyLow:{value:col('#c7e4e8')},sunDir:{value:V(-.77,.72,.51)},sunCol:{value:col('#fff0d2')},night:{value:0},dusk:{value:0},rain:{value:0},estateCov:{value:1}},
@@ -2913,191 +3011,72 @@ let lighthouseRotor=null,lighthouseBeamMat=null,aqueductWaterMat=null,lakeWaterM
    vec3 n=normalize(vec3((w1-.5)*.14+(w3-.5)*.06,1.,(w2-.5)*.14-(w3-.5)*.06));
    vec3 viewV=normalize(cameraPosition-vW);
    float fres=pow(max(1e-4,1.-max(0.,dot(n,viewV))),3.0);
-   vec3 deepCol=mix(vec3(.03,.32,.40),vec3(.03,.11,.20),night*.85);
-   vec3 shallowCol=mix(vec3(.12,.54,.52),vec3(.06,.19,.26),night*.80);
+   vec3 deepCol=mix(vec3(.03,.24,.32),vec3(.02,.09,.17),night*.85);
+   vec3 shallowCol=mix(vec3(.10,.42,.44),vec3(.05,.16,.24),night*.80);
    vec3 waterCol=mix(deepCol,shallowCol,shore*.85)*(0.86+0.28*(w1*.55+w3*.45));
    vec3 skyRef=mix(skyLow,skyTop,.48)*(1.-.28*rain);
-   vec3 colOut=mix(waterCol,skyRef,clamp(.10+fres*.46,0.,.58));
+   vec3 colOut=mix(waterCol,skyRef,clamp(.12+fres*.50,0.,.62));
    vec3 halfV=normalize(sunDir+viewV);
    float glint=pow(max(1e-4,dot(n,halfV)),38.)*(1.-rain*.88)*(1.-night*.72);
    colOut+=sunCol*glint*.95;
    float foam=smoothstep(.86,.99,r)*(.55+.45*sin(vW.x*1.2+vW.z*1.1-t*2.1));
-   colOut=mix(colOut,mix(vec3(.82,.92,.90),skyLow,.42),foam*.48);
+   colOut=mix(colOut,mix(vec3(.78,.88,.88),skyLow,.42),foam*.48);
    float fogD=length(cameraPosition-vW);
    float fogF=1.-exp(-(fogD*.004)*(fogD*.004));
    colOut=mix(colOut,skyLow,clamp(fogF,0.,1.));
    if(estateCov<.999)colOut=mix(skyLow,colOut,smoothstep(.10,1.,estateCov));
    gl_FragColor=vec4(colOut,1.);
-   #include <tonemapping_fragment>
-   #include <colorspace_fragment>
   }`
  });
- const lakeMesh=new T.Mesh(lakeGeo,lakeWaterMat);lakeMesh.position.set(62,2.55,-96);lakeMesh.scale.set(1.06,1,1.58);
- lighthouseEstate.add(lakeMesh);
- const basinBase=new T.Mesh(new T.CylinderGeometry(30.4,33.5,4.2,40),material('#92b25b'));
- basinBase.position.set(62,.42,-96);basinBase.scale.set(1.06,1,1.58);basinBase.receiveShadow=true;lighthouseEstate.add(basinBase);
+ const lakeMesh=new T.Mesh(lakeGeo,lakeWaterMat);lakeMesh.position.set(62,2.55,-98);lakeMesh.scale.set(1.06,1,1.58);lighthouseEstate.add(lakeMesh);
+ const basinBase=new T.Mesh(new T.CylinderGeometry(30.4,33.5,4.2,40),icelandMossMat);
+ basinBase.position.set(62,.42,-98);basinBase.scale.set(1.06,1,1.58);basinBase.receiveShadow=true;lighthouseEstate.add(basinBase);
  const shoreGeo=new T.RingGeometry(27.2,30.6,44);shoreGeo.rotateX(-Math.PI/2);
- const shoreMesh=new T.Mesh(shoreGeo,new T.MeshStandardMaterial({color:'#a9ae86',normalMap:rockNor,normalScale:new T.Vector2(.35,.35),roughness:.95}));
- shoreMesh.position.set(62,2.52,-96);shoreMesh.scale.set(1.06,1,1.58);lighthouseEstate.add(shoreMesh);
+ const shoreMesh=new T.Mesh(shoreGeo,basaltRockMat);
+ shoreMesh.position.set(62,2.52,-98);shoreMesh.scale.set(1.06,1,1.58);lighthouseEstate.add(shoreMesh);
 
- // Wooden boat jetty & moored alpine rowboat on the near-west lake shore (x ≈ 37..45, strictly >= +36 m)
- const jetty=new T.Group();jetty.position.set(36.5,2.55,-86);jetty.rotation.y=.12;lighthouseEstate.add(jetty);
- for(let j=0;j<10;j++){
-  const plank=new T.Mesh(box,stationOak);plank.position.set(j*.88,.56,0);plank.scale.set(.78,.12,2.6);plank.castShadow=true;jetty.add(plank);
-  if(j%3===0)for(const sz of [-1.1,1.1])part(jetty,cyl,'#694e38',j*.88,.1,sz,.12,1.4,.12);
+ // Steel Bridges Expedition Dock + Glowing Cyan Mooring Beacon + Armored Expedition Survey Vessel!
+ const jetty=new T.Group();jetty.position.set(36.5,2.55,-88);jetty.rotation.y=.12;lighthouseEstate.add(jetty);
+ const dockSlab=new T.Mesh(box,bridgesConcreteMat);dockSlab.position.set(4.2,.56,0);dockSlab.scale.set(9.2,.32,3.0);dockSlab.castShadow=true;jetty.add(dockSlab);
+ const dockHaz=new T.Mesh(box,hazardBandMat);dockHaz.position.set(4.2,.56,1.54);dockHaz.scale.set(9.2,.24,.08);jetty.add(dockHaz);
+ const dockPost=new T.Mesh(cyl,darkIronMat);dockPost.position.set(8.2,1.9,1.1);dockPost.scale.set(.12,2.8,.12);jetty.add(dockPost);
+ const dockGlow=new T.Mesh(box,bridgesCyanMat);dockGlow.position.set(8.2,3.4,1.1);dockGlow.scale.set(.38,.65,.38);jetty.add(dockGlow);
+ // Stacked Bridges aluminum expedition cargo crates on the concrete pier
+ for(const [bx,bz] of [[2.0,-.75],[2.9,-.65],[2.45,.15]]){
+  const cr=new T.Mesh(box,bridgesAlloyMat);cr.position.set(bx,1.1,bz);cr.scale.set(.78,.72,.68);jetty.add(cr);
  }
- part(jetty,cyl,'#5e4632',8.2,1.65,1.05,.10,2.6,.10);
- const dockLampMat=new T.MeshStandardMaterial({color:'#ffe7af',emissive:'#ffb44c',emissiveIntensity:.4,roughness:.4});
- beaconGlowMats.push([dockLampMat,.25,2.4]);
- const dockLamp=new T.Mesh(box,dockLampMat);dockLamp.position.set(8.2,2.95,1.05);dockLamp.scale.set(.38,.52,.38);jetty.add(dockLamp);
- const boat=new T.Group();boat.position.set(8.8,.22,-2.4);boat.rotation.y=.48;jetty.add(boat);
- part(boat,new T.SphereGeometry(1,14,8,0,tau,Math.PI*.48,Math.PI*.52),'#8d5d3b',0,.42,0,1.05,.55,2.25);
- part(boat,box,'#b38358',0,.34,0,1.4,.08,.36);
- // Pier timber casks & coiled hemp mooring rope + lakeside mossy boulders & reeds along the near-west lake shore!
- for(const [bx,bz] of [[2.2,-.85],[2.85,-.72],[2.52,-.35]])part(jetty,cyl,'#7f5739',bx,1.04,bz,.32,.72,.32);
- const ropeCoil=part(jetty,new T.TorusGeometry(.28,.08,6,14),'#c6ae7e',6.8,.68,-.82,1,1,1);ropeCoil.rotation.x=Math.PI/2;
- for(let r=0;r<12;r++){
-  const a=Math.PI*.72+r*.078,rx=62+Math.cos(a)*29.8*1.06,rz=-96+Math.sin(a)*29.8*1.58;
-  if(rx<35)continue;
-  const shoreRock=new T.Mesh(new T.IcosahedronGeometry(1,1),castleCrag.material);
-  shoreRock.position.set(rx,2.55,rz);shoreRock.scale.set(.9+hash(r*17)*1.1,.55+hash(r*13)*.5,.85+hash(r*29)*1.0);
-  shoreRock.rotation.y=hash(r*31)*tau;lighthouseEstate.add(shoreRock);
-  // Clustered windswept lakeside reed stalks with natural tilt & height variation
-  for(let k=0;k<4;k++){
-   const reed=part(lighthouseEstate,cyl,k%2?'#4f753e':'#6c8f48',rx+(hash(r*7+k)-.5)*1.5,3.10,rz+(hash(r*11+k)-.5)*1.5,.038,1.25+hash(r*19+k)*.65,.038);
-   reed.rotation.set((hash(r*23+k)-.5)*.32,0,(hash(r*37+k)-.5)*.32);
-  }
- }
- // --- Graceful White-Sailed Alpine Postal Skiff Bobbing Gently on the Turquoise Glacial Lake! ---
- lakeSailboat=new T.Group();lakeSailboat.position.set(54.5,2.58,-108);lakeSailboat.rotation.y=.52;lighthouseEstate.add(lakeSailboat);
- const hull=part(lakeSailboat,new T.SphereGeometry(1,18,10,0,tau,Math.PI*.48,Math.PI*.52),'#7a4c30',0,.62,0,1.45,.88,3.65);
- part(lakeSailboat,new T.CylinderGeometry(1.32,1.15,.22,16),'#d8c298',0,.62,0,1.0,1,2.45);
- part(lakeSailboat,box,'#efe3c8',0,.95,.35,1.35,.55,1.75); // Cozy white deckhouse cabin
- part(lakeSailboat,cyl,'#6c4d34',0,3.85,-.25,.09,6.4,.09); // Tall spruce mast
- part(lakeSailboat,cyl,'#6c4d34',0,1.65,1.35,.065,3.2,.065).rotation.x=Math.PI/2; // Horizontal boom
- // Curved billowing cream-and-terracotta canvas mainsail & jib sail catching the sunlit lake breeze!
- const sailPos=[],sailCol=[],sailIdx=[],sN=10,sM=8;
- const cCre=col('#f5ecd4'),cStr=col('#bd4e38');
- for(let j=0;j<=sM;j++)for(let i=0;i<=sN;i++){
-  const u=i/sN,v=j/sM,z=-.18+u*(3.25-v*2.75),y=1.72+v*4.85,billow=.62*Math.sin(u*Math.PI)*Math.sin(v*Math.PI);
-  sailPos.push(billow,y,z);
-  const stripe=v>.42&&v<.56;
-  const sc=stripe?cStr:cCre;sailCol.push(sc.r,sc.g,sc.b);
-  if(j&&i){const k=j*(sN+1)+i;sailIdx.push(k-sN-2,k-sN-1,k,k-sN-2,k,k-1);}
- }
- const mainSailGeo=new T.BufferGeometry();
- mainSailGeo.setAttribute('position',new T.Float32BufferAttribute(sailPos,3));mainSailGeo.setAttribute('color',new T.Float32BufferAttribute(sailCol,3));
- mainSailGeo.setIndex(sailIdx);mainSailGeo.computeVertexNormals();
- const mainSail=new T.Mesh(mainSailGeo,new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide}));
- mainSail.castShadow=true;lakeSailboat.add(mainSail);
- // Forward triangular jib sail + fluttering crimson masthead pennant
- const jibGeo=new T.BufferGeometry();
- jibGeo.setAttribute('position',new T.Float32BufferAttribute([0,6.35,-.28, .28,1.75,-2.95, .18,1.75,-.42],3));
- jibGeo.computeVertexNormals();
- lakeSailboat.add(new T.Mesh(jibGeo,new T.MeshStandardMaterial({color:'#f4ebd2',roughness:.86,side:T.DoubleSide})));
- addPennant(lakeSailboat,0,4.85,-.25,1.65,.42,'#c44b36');
+ // Bobbing Armored Bridges Hydrographic Survey Vessel (`lakeSailboat` animated smoothly in controls.js!)
+ lakeSailboat=new T.Group();lakeSailboat.position.set(53.5,2.58,-106);lakeSailboat.rotation.y=.52;lighthouseEstate.add(lakeSailboat);
+ const vHull=new T.Mesh(box,darkIronMat);vHull.position.y=.65;vHull.scale.set(2.8,1.15,7.2);vHull.castShadow=true;lakeSailboat.add(vHull);
+ const vBow=new T.Mesh(new T.ConeGeometry(1.55,2.8,4),darkIronMat);vBow.position.set(0,.68,-4.9);vBow.rotation.set(-Math.PI/2,Math.PI/4,0);lakeSailboat.add(vBow);
+ const vCabin=new T.Mesh(box,bridgesConcreteMat);vCabin.position.set(0,1.75,-.4);vCabin.scale.set(2.15,1.45,3.1);lakeSailboat.add(vCabin);
+ const vBridgeGlass=new T.Mesh(box,shelterGlassMat);vBridgeGlass.position.set(0,2.05,-1.96);vBridgeGlass.scale.set(1.85,.62,.14);lakeSailboat.add(vBridgeGlass);
+ const vStrip=new T.Mesh(box,bridgesCyanMat);vStrip.position.set(0,1.35,-2.02);vStrip.scale.set(1.95,.18,.12);lakeSailboat.add(vStrip);
+ const vRadar=new T.Mesh(cyl,bridgesAlloyMat);vRadar.position.set(0,3.4,-.2);vRadar.scale.set(.10,2.2,.10);lakeSailboat.add(vRadar);
+ const vBeacon=new T.Mesh(round,bridgesAmberMat);vBeacon.position.set(0,4.6,-.2);vBeacon.scale.setScalar(.24);lakeSailboat.add(vBeacon);
 
- // Storybook Swiss/Tyrolean Alpine Chalet builder — true triangular gables, half-timber trusses, shuttered windows, flower boxes & varied silhouettes!
- function buildSwissChalet(cx,cz,sc,rot,kind){
-  const cy=Math.max(2.7,hillY(lakeHills,cx,cz)-.35),ch=new T.Group();
-  ch.position.set(cx,cy,cz);ch.rotation.y=rot;ch.scale.setScalar(sc);lighthouseEstate.add(ch);
-  const w=kind==='inn'?8.2:kind==='chapel'?6.2:7.0,d=kind==='inn'?6.6:kind==='chapel'?7.8:5.8,h=kind==='inn'?5.8:kind==='chapel'?5.2:4.8;
-  const roofH=kind==='chapel'?4.2:kind==='inn'?3.2:2.7;
-  const roofMat=kind==='chapel'?slateRoofMat:tiledRoof;
-  // Coursed rubble-stone basement foundation extending into the hill slope
-  const baseM=new T.Mesh(box,romanAshlarMat);baseM.position.y=-1.4;baseM.scale.set(w+.5,4.4,d+.5);baseM.castShadow=baseM.receiveShadow=true;ch.add(baseM);
-  // Whitewashed lime-plaster lower storey + warm oak upper timber storey
-  const bodyM=new T.Mesh(box,stationLime);bodyM.position.y=h*.34;bodyM.scale.set(w,h*.68,d);bodyM.castShadow=bodyM.receiveShadow=true;ch.add(bodyM);
-  const upperM=new T.Mesh(box,kind==='chapel'?stationLime:stationOak);upperM.position.y=h*.84;upperM.scale.set(w+.25,h*.34,d+.25);upperM.castShadow=true;ch.add(upperM);
-  // True triangular front & back gables + exposed half-timber diagonal bracing!
-  const gShape=new T.Shape();gShape.moveTo(-w*.5,0);gShape.lineTo(w*.5,0);gShape.lineTo(0,roofH);gShape.closePath();
-  const gGeo=new T.ShapeGeometry(gShape);
-  for(const zSide of [-1,1]){
-   const gb=new T.Mesh(gGeo,kind==='chapel'?stationLime:stationOak);gb.position.set(0,h,zSide*(d*.5+.1));
-   if(zSide<0)gb.rotation.y=Math.PI;ch.add(gb);
-   // Vertical & diagonal half-timber trusses on the front gable
-   if(zSide>0){
-    const gz=d*.5+.16;
-    part(ch,box,'#5e4330',0,h+roofH*.5,gz,.18,roofH,.14);
-    diagonal(ch,[-w*.46,h+.08,gz],[0,h+roofH-.1,gz],'#5e4330',.16);
-    diagonal(ch,[w*.46,h+.08,gz],[0,h+roofH-.1,gz],'#5e4330',.16);
-    for(const tx of [-w*.48,w*.48])part(ch,box,'#5e4330',tx,h*.5,gz,.20,h,.18);
-    part(ch,box,'#5e4330',0,h*.68,gz,w+.3,.22,.18);
-   }
-  }
-  // Wide overhanging pitched alpine roof planes + exposed timber purlins & ridge cap
-  const slopeLen=Math.hypot(w*.5+1.1,roofH+.35),slopeAng=Math.atan2(roofH,w*.5);
-  for(const side of [-1,1]){
-   const rf=new T.Mesh(box,roofMat);
-   rf.position.set(side*(w*.25+.28),h+roofH*.5+.05,0);rf.scale.set(slopeLen,.32,d+1.9);
-   rf.rotation.z=-side*slopeAng;rf.castShadow=true;ch.add(rf);
-  }
-  part(ch,box,'#5e4330',0,h+roofH+.12,0,.38,.36,d+2.05);
-  // Carved timber balcony with vertical balusters + vivid red/pink alpine geranium flower boxes!
-  if(kind!=='chapel'){
-   const by=h*.66,bz=d*.5+.68;
-   const bFloor=new T.Mesh(box,stationOak);bFloor.position.set(0,by,bz);bFloor.scale.set(w*.84,.18,1.25);ch.add(bFloor);
-   part(ch,box,'#5e4330',0,by+.72,bz+.54,w*.84,.14,.14);
-   for(let p=-4;p<=4;p++)part(ch,box,'#6d5039',p*(w*.092),by+.38,bz+.54,.10,.66,.10);
-   // Colorful red/coral alpine geranium window boxes!
-   for(const fx of [-w*.24,w*.24]){
-    part(ch,box,'#6f4c35',fx,by+.76,bz+.64,1.35,.28,.32);
-    for(let b=-2;b<=2;b++)part(ch,round,b%2?'#d64538':'#e86f58',fx+b*.24,by+.96,bz+.65,.18,.16,.18);
-   }
-  }
-  // Shuttered warm glowing windows
-  const shutterHex=kind==='inn'?'#426d68':'#567355';
-  for(const wx of [-w*.28,0,w*.28]){
-   part(ch,box,'#457077',wx,h*.36,d*.5+.06,.95,1.22,.10);
-   for(const sd of [-1,1])part(ch,box,shutterHex,wx+sd*.66,h*.36,d*.5+.08,.34,1.24,.08);
-  }
-  for(const wx of [-w*.20,w*.20])part(ch,box,'#457077',wx,h*.84,d*.5+.15,.85,1.02,.10);
-  // Stone chimney with terracotta pots OR cute chapel spirelet OR woodshed annex!
-  if(kind==='chapel'){
-   const turret=new T.Mesh(box,stationOak);turret.position.set(0,h+roofH+1.2,1.6);turret.scale.set(1.4,2.8,1.4);ch.add(turret);
-   const tsp=new T.Mesh(new T.ConeGeometry(1.15,3.2,4),agedCopperMat);tsp.position.set(0,h+roofH+4.0,1.6);tsp.rotation.y=Math.PI/4;ch.add(tsp);
-  }else{
-   const chim=new T.Mesh(box,romanAshlarMat);chim.position.set(w*.28,h+roofH*.68,-d*.18);chim.scale.set(.95,3.4,.95);ch.add(chim);
-   part(ch,cyl,'#b2553d',w*.28-.2,h+roofH*.68+1.85,-d*.18,.18,.48,.18);
-   part(ch,cyl,'#b2553d',w*.28+.2,h+roofH*.68+1.85,-d*.18,.18,.48,.18);
-  }
-  if(kind==='farm'){
-   // Cozy lean-to woodshed annex with stacked firewood logs
-   const annex=new T.Mesh(box,stationOak);annex.position.set(w*.66,1.5,-d*.05);annex.scale.set(2.8,2.6,3.8);annex.castShadow=true;ch.add(annex);
-   const aRoof=new T.Mesh(box,tiledRoof);aRoof.position.set(w*.68,3.1,-d*.05);aRoof.scale.set(3.4,.28,4.3);aRoof.rotation.z=-.38;ch.add(aRoof);
-  }
- }
- buildSwissChalet(74,-128,1.18,-.42,'inn');
- buildSwissChalet(87,-116,1.06,-.66,'chapel');
- buildSwissChalet(88,-92,1.10,-.94,'farm');
- buildSwissChalet(79,-74,1.02,-1.18,'farm');
- buildSwissChalet(65,-148,1.22,-.22,'inn');
-
- // Lakeside boulder outcrops + 46 feathery spruces + 24 lush painted broadleaf trees (strictly |x| >= 35 m).
- const ch3Rocks=[],ch3Pines=[],ch3Broad=[];
- for(let i=0;i<18;i++){
-  const a=hash(i*37+5)*tau,r=.38+.5*hash(i*53),h=lakeHills[i%lakeHills.length];
+ // Basalt coastal boulders & sparse Icelandic hardy sub-arctic conifers (strictly |x| >= 36 m)
+ const ch3Rocks=[],ch3Pines=[];
+ for(let i=0;i<24;i++){
+  const a=hash(i*37+5)*tau,r=.32+.56*hash(i*53),h=lakeHills[i%lakeHills.length];
   const rx=h[0]+Math.cos(a)*h[3]*r,rz=h[2]+Math.sin(a)*h[5]*r;
-  if(rx<36||Math.hypot((rx-62)/31,(rz+96)/45)<1.02)continue;
-  ch3Rocks.push([rx,hillY(lakeHills,rx,rz)-.3,rz,2.0+hash(i*19)*2.4,1.1+hash(i*23)*1.3,1.8+hash(i*29)*2.2,a]);
+  if(rx<36||Math.hypot((rx-62)/31,(rz+98)/45)<1.02)continue;
+  ch3Rocks.push([rx,hillY(lakeHills,rx,rz)-.3,rz,2.2+hash(i*19)*2.6,1.2+hash(i*23)*1.4,2.0+hash(i*29)*2.4,a]);
  }
- buildHillsideRocks(lighthouseEstate,ch3Rocks);
- for(let i=0;i<26;i++){
-  const a=hash(i*43+13)*tau,r=.30+.65*hash(i*59+17),hIdx=i%cliffHills.length;
+ buildHillsideRocks(lighthouseEstate,ch3Rocks,basaltRockMat);
+ for(let i=0;i<20;i++){
+  const a=hash(i*43+13)*tau,r=.32+.62*hash(i*59+17),hIdx=i%cliffHills.length;
   const [cx,,cz,rx,,rz]=cliffHills[hIdx],px=cx+Math.cos(a)*rx*r,pz=cz+Math.sin(a)*rz*r;
-  if(px>-35||Math.hypot(px-lx,pz-lz)<15)continue;
-  if(i%4===0)ch3Broad.push([px,hillY(cliffHills,px,pz)-.25,pz,.75+hash(i*23)*.5]);
-  else ch3Pines.push([px,hillY(cliffHills,px,pz)-.35,pz,5.2+hash(i*29)*5.2]);
+  if(px>-36||Math.hypot(px-lx,pz-lz)<18)continue;
+  ch3Pines.push([px,hillY(cliffHills,px,pz)-.35,pz,4.8+hash(i*29)*4.4]);
  }
- for(let i=0;i<30;i++){
-  const a=hash(i*67+29)*tau,r=.28+.66*hash(i*79+31),hIdx=i%lakeHills.length;
+ for(let i=0;i<22;i++){
+  const a=hash(i*67+29)*tau,r=.30+.64*hash(i*79+31),hIdx=i%lakeHills.length;
   const [cx,,cz,rx,,rz]=lakeHills[hIdx],px=cx+Math.cos(a)*rx*r,pz=cz+Math.sin(a)*rz*r;
-  if(px<36||Math.hypot((px-62)/32,(rz+96)/47)<1.02)continue;
-  if(i%3===0)ch3Broad.push([px,hillY(lakeHills,px,pz)-.25,pz,.80+hash(i*31)*.55]);
-  else ch3Pines.push([px,hillY(lakeHills,px,pz)-.35,pz,5.4+hash(i*37)*5.4]);
+  if(px<36||Math.hypot((px-62)/32,(rz+98)/47)<1.02)continue;
+  ch3Pines.push([px,hillY(lakeHills,px,pz)-.35,pz,4.8+hash(i*37)*4.2]);
  }
- buildConiferSet(lighthouseEstate,ch3Pines);
- buildPortraitGrove(lighthouseEstate,ch3Broad);
+ buildConiferSet(lighthouseEstate,ch3Pines,'#1f3430','#314a3f','#556d54');
 }
 
 // 512x512 crisp woven herringbone wool-tweed texture for cap, riding coat and breeches.
@@ -4311,18 +4290,18 @@ function snapSunShadow(tx,ty,tz){
  sunAxisX.crossVectors(sunUp,weather.dir);
  if(sunAxisX.lengthSq()<1e-5)sunAxisX.set(1,0,0); else sunAxisX.normalize();
  sunAxisY.crossVectors(weather.dir,sunAxisX).normalize();
- const texelX=38/sun.shadow.mapSize.x,texelY=46/sun.shadow.mapSize.y;
+ const texelX=68/sun.shadow.mapSize.x,texelY=74/sun.shadow.mapSize.y;
  snappedTarget.set(tx,ty,tz);
  const px=Math.round(snappedTarget.dot(sunAxisX)/texelX)*texelX;
  const py=Math.round(snappedTarget.dot(sunAxisY)/texelY)*texelY;
  const pz=snappedTarget.dot(weather.dir);
  sun.target.position.copy(sunAxisX).multiplyScalar(px).addScaledVector(sunAxisY,py).addScaledVector(weather.dir,pz);
- sun.position.copy(weather.dir).multiplyScalar(62).add(sun.target.position);
+ sun.position.copy(weather.dir).multiplyScalar(82).add(sun.target.position);
 }
 const estateWindowMats=[];
 function atmosphere(t){const s=mod(t,C.weather);let i=s<90?0:s<130?1:s<180?2:3,j=(i+1)%4,k=T.MathUtils.smoothstep(s,ends[i]-8,ends[i]);
 const a=phases[i],b=phases[j];environmentMix.value=k;environmentA.value=weatherEnvironments[i].texture;environmentB.value=weatherEnvironments[j].texture;weather.sky.lerpColors(a.sky,b.sky,k);weather.horizon.lerpColors(a.horizon,b.horizon,k);weather.light.lerpColors(a.light,b.light,k);weather.rain=mix(a.rain,b.rain,k);weather.wet=Math.max(weather.rain,i===2?1:i===3?Math.exp(-(s-180)/26)*(1.-T.MathUtils.smoothstep(s,226,240)):0);buildingRain.value=weather.wet;weather.night=mix(+(i===3),+(j===3),k);
-const lowSun=(i===1?1-k:0)+(j===1?k:0);weather.dusk=lowSun;weather.dir.set(-.77+.29*lowSun,mix(a.elev,b.elev,k),.51-1.36*lowSun).normalize();snapSunShadow(bike.position.x,0,-7);sun.color.copy(weather.light);sun.intensity=mix(a.power,b.power,k);headlamp.color.setHex(0xffdfa8);headlamp.intensity=29*weather.night+5.5*weather.rain+3.5*lowSun;hemi.color.copy(weather.sky).lerp(dayFill,(1-weather.night)*.49).lerp(moonFill,weather.night*.78).lerp(coolDusk,lowSun*.52);hemi.intensity=.84+.10*weather.rain-weather.night*.43;
+const lowSun=(i===1?1-k:0)+(j===1?k:0);weather.dusk=lowSun;weather.dir.set(-.77+.29*lowSun,mix(a.elev,b.elev,k),.51-1.36*lowSun).normalize();snapSunShadow(bike.position.x,0,-22);sun.color.copy(weather.light);sun.intensity=mix(a.power,b.power,k);headlamp.color.setHex(0xffdfa8);headlamp.intensity=29*weather.night+5.5*weather.rain+3.5*lowSun;hemi.color.copy(weather.sky).lerp(dayFill,(1-weather.night)*.49).lerp(moonFill,weather.night*.78).lerp(coolDusk,lowSun*.52);hemi.intensity=.84+.10*weather.rain-weather.night*.43;
 sun.shadow.intensity=.78-.60*weather.rain-.14*weather.night;
 courierFill.color.setHex(0xffe3bc).lerp(warmLantern,lowSun*.55).lerp(moonFill,weather.night*.75);
 courierFill.intensity=.32+.10*lowSun-.23*weather.rain-.22*weather.night;
@@ -5136,10 +5115,10 @@ function captureValleyLight(){
  return {targets,projections};
 }
 const valleyLight=captureValleyLight();
-const lensU={dayDepth:U(valleyLight.targets[0].depthTexture),lateDepth:U(valleyLight.targets[1].depthTexture),dayLightMatrix:U(valleyLight.projections[0]),lateLightMatrix:U(valleyLight.projections[1]),landOffset:U(castleEstate.position),depthRange:U(new T.Vector2(cam.near,cam.far)),unproject:shared.invP,projMat:U(cam.projectionMatrix),eyeWorld:shared.worldM,lightingTime:grassClock,sunDirection:shared.dir,horizon:shared.skyC,
+const lensU={dayDepth:U(valleyLight.targets[0].depthTexture),lateDepth:U(valleyLight.targets[1].depthTexture),dayLightMatrix:U(valleyLight.projections[0]),lateLightMatrix:U(valleyLight.projections[1]),landOffset:U(castleEstate.position),depthRange:U(new T.Vector2(cam.near,cam.far)),unproject:shared.invP,projMat:U(cam.projectionMatrix),eyeWorld:shared.worldM,lightingTime:grassClock,sunDirection:shared.dir,horizon:shared.skyC,chapterMix:mountainU.mChapter,
  duskLevel:skyUniforms.dusk,nightLevel:skyUniforms.night,stormLevel:skyUniforms.rainCover,base:U(sceneRT.texture),cloud:U(cloudRT.texture),depthTex:U(sceneRT.depthTexture),bloomTex:U(bloomRTa.texture),bloomTightTex:U(bloomRTc.texture),shaftTex:U(shaftRT.texture),dropTex:U(dropRT.texture),bloomStrength:U(.24),shaftColor:U(new T.Color('#ffb56b')),bikePos:U(new T.Vector3()),basePixel:U(new T.Vector2(1/1280,1/720)),anchor:U(new T.Vector2(.5,.5)),aspect:U(1),curve:U(0),pixel:U(new T.Vector2())};
 const resolve=new T.ShaderMaterial({uniforms:lensU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D base,cloud,depthTex,bloomTex,bloomTightTex,shaftTex,dropTex;uniform vec2 anchor,pixel,basePixel;uniform float aspect,curve,bloomStrength;
-uniform vec2 depthRange;uniform mat4 unproject,projMat,eyeWorld;uniform vec3 sunDirection,horizon,shaftColor;
+uniform vec2 depthRange;uniform mat4 unproject,projMat,eyeWorld;uniform vec3 sunDirection,horizon,shaftColor,chapterMix;
 uniform float lightingTime,duskLevel,nightLevel,stormLevel;
 // Linear camera depth preserves distant ridges where hardware depth values nearly coincide.
 uniform sampler2D dayDepth,lateDepth;uniform mat4 dayLightMatrix,lateLightMatrix;uniform vec3 landOffset;
@@ -5229,25 +5208,39 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
    if(duskLevel>.001)valleyShadow=mix(valleyShadow,ridgeShade(lateDepth,lateLightMatrix,local),duskLevel);
    b*=mix(vec3(1.),vec3(.55,.66,.79),valleyShadow*terrainBand*(1.-nightLevel)*(1.-stormLevel*.82));
   }
-  // Smooth golden-hour sun-kissed warmth (artifact-free on thin grass blades).
-  float towardSun=max(0.,dot(normalize(mat3(eyeWorld)*view),sunDirection));
-  if(duskLevel>.005){
+  // Inigo Quilez Analytic Exponential Height Fog + Henyey-Greenstein Mie Forward Solar Scattering (Hillaire aerial perspective!)
+  vec3 rayDirW=normalize(mat3(eyeWorld)*view);
+  float towardSun=max(0.,dot(rayDirW,sunDirection));
+  float gMie=.56;
+  float miePhase=(1.-gMie*gMie)/pow(max(1e-4,1.+gMie*gMie-2.*gMie*towardSun),1.5);
+  float goldenWarm=duskLevel+chapterMix.y*.26*(1.-nightLevel)*(1.-stormLevel);
+  if(goldenWarm>.005){
    float lumaPre=dot(b,vec3(.2126,.7152,.0722));
    float warmLit=smoothstep(.04,.38,lumaPre);
-   b*=mix(vec3(1.),vec3(1.14,1.02,.88),duskLevel*warmLit*.46);
+   b*=mix(vec3(1.),vec3(1.14,1.02,.88),clamp(goldenWarm,0.,1.)*warmLit*.46);
   }
-  float distanceFog=smoothstep(46.,222.,length(view));
-  float valleyAir=distanceFog*exp(-max(world.y-4.5,0.)*.048);
-  float haze=valleyAir*(.062+.145*duskLevel+.085*stormLevel+.13*pow(max(1e-4,towardSun),4.)*duskLevel);
-  b=mix(b,mix(horizon,vec3(1.,.56,.28),duskLevel*.52),haze);
-  // Subtle near-camera golden scatter glow when looking into the dusk sun.
-  b+=vec3(1.,.58,.26)*pow(max(1e-4,towardSun),5.)*smoothstep(10.,105.,viewDepth)*duskLevel*.125;
-  // Weather-aware split toning: crisp cool-shadow / warm-sunlit separation in day, rich nocturnal slate-vs-amber at night.
+  float rayDist=max(0.,length(view)-34.);
+  float hFalloff=.044;
+  float camH=max(0.,(eyeWorld[3].y)-2.5);
+  float ry=rayDirW.y;
+  float optDepth=abs(ry)<.0025?(rayDist*exp(-camH*hFalloff)):(exp(-camH*hFalloff)*(1.-exp(-rayDist*ry*hFalloff))/(ry*hFalloff));
+  float fogDens=.00072+.00095*duskLevel+.00135*stormLevel+.00085*chapterMix.z*(1.-nightLevel*.5)+.00035*chapterMix.y;
+  float haze=clamp(1.-exp(-max(0.,optDepth)*fogDens),0.,.54)*smoothstep(42.,115.,length(view));
+  vec3 hazeBase=mix(horizon,mix(horizon,vec3(.74,.82,.86),.42),chapterMix.z*(1.-nightLevel*.7));
+  hazeBase=mix(hazeBase,mix(horizon,vec3(.96,.62,.36),.48),clamp(duskLevel+chapterMix.y*.28*(1.-nightLevel)*(1.-stormLevel),0.,1.));
+  vec3 mieScatter=mix(vec3(1.,.90,.72),vec3(1.,.58,.28),clamp(duskLevel+chapterMix.y*.45,0.,1.))*clamp(miePhase*.08,0.,.42)*(1.-stormLevel*.85)*(1.-nightLevel*.88);
+  b=mix(b,hazeBase+mieScatter,haze);
+  // Subtle near-camera golden scatter glow when looking into the dusk or Tsushima highland sun.
+  b+=vec3(1.,.58,.26)*pow(max(1e-4,towardSun),5.)*smoothstep(10.,105.,viewDepth)*clamp(duskLevel+chapterMix.y*.32*(1.-nightLevel)*(1.-stormLevel),0.,1.)*.13;
+  // Weather + 3-World Chapter-Aware Filmic Split Toning (Ch1 Ghibli crisp -> Ch2 Tsushima amber/indigo -> Ch3 Death Stranding Icelandic slate!)
   float luma=dot(b,vec3(.2126,.7152,.0722));
   float shadowZone=1.-smoothstep(.09,.62,luma);
   float dayLevel=clamp(1.-duskLevel-nightLevel-stormLevel,0.,1.);
-  b=mix(b,b*vec3(.91,.96,1.05),dayLevel*shadowZone*.28);
+  b=mix(b,b*vec3(.90,.96,1.06),dayLevel*shadowZone*.30);
   b=mix(b,b*vec3(1.06,1.02,.96),dayLevel*(1.-shadowZone)*.25);
+  b=mix(b,b*vec3(.84,.88,1.12),chapterMix.y*shadowZone*.30*(1.-nightLevel));
+  b=mix(b,b*vec3(.90,.96,1.00),chapterMix.z*.18*(1.-nightLevel));
+  b=mix(b,vec3(luma),chapterMix.z*.14*(1.-nightLevel*.5));
   b=mix(b,b*vec3(.58,.75,1.02),nightLevel*shadowZone*.68);
   b=mix(b,b*vec3(.90,.84,1.09),duskLevel*shadowZone*.30);
   b=mix(b,b*vec3(.90,.97,1.05),stormLevel*.24);
@@ -5269,9 +5262,9 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
   outCol*=1.-bottomShade*rimMag*dropMask*.18;
   outCol+=mix(horizon,vec3(.92,.96,1.),.65)*topGlint*rimMag*dropMask*.36;
  }
- // Delicate filmic vibrance lift in daylight/dusk preserves painterly greens and azure skies without neon clipping.
+ // Delicate filmic vibrance lift calibrated for AgX preserves painterly Ghibli greens & Tsushima golds while keeping Ch3 Icelandic mood!
  float outLuma=dot(outCol,vec3(.2126,.7152,.0722));
- float satBoost=1.+.075*(1.-nightLevel*.7-stormLevel*.6);
+ float satBoost=1.+(.145-.055*chapterMix.z)*(1.-nightLevel*.65-stormLevel*.55);
  outCol=max(vec3(0.),mix(vec3(outLuma),outCol,satBoost));
  // Restrained cinematic edge vignette + 10-bit-style triangular IGN anti-banding dither for silky sky gradients.
  vec2 vp=(uv0-.5)*vec2(aspect*.58,1.);
@@ -5305,10 +5298,11 @@ function renderPost(width){
  const forwardVis=T.MathUtils.smoothstep(sunDot,-.12,.52);
  sunProjTmp.copy(weather.dir).multiplyScalar(500).add(cam.position).project(cam);
  shaftU.sunUv.value.set(sunProjTmp.x*.5+.5,sunProjTmp.y*.5+.5);
- const rayPow=(weather.dusk*.62+(1.-weather.dusk-weather.night-weather.rain)*.26+weather.night*.14)*(1.-weather.rain*.9)*forwardVis;
+ const ch=mountainU.mChapter.value;
+ const rayPow=(weather.dusk*.76+(1.-weather.dusk-weather.night-weather.rain)*(.34+ch.y*.22+ch.z*.10)+weather.night*.16)*(1.-weather.rain*.78)*forwardVis;
  shaftU.strength.value=Math.max(0,rayPow);
  rimPhase.value.set(weather.dusk,weather.night,weather.rain);
- lensU.shaftColor.value.setHex(0xffeed0).lerp(shaftDuskCol,weather.dusk*.88).lerp(shaftNightCol,weather.night*.9);
+ lensU.shaftColor.value.setHex(0xfff1d4).lerp(shaftDuskCol,clamp(weather.dusk*.88+ch.y*.32*(1.-weather.night),0.,1.)).lerp(dayFill,ch.z*.42*(1.-weather.dusk)*(1.-weather.night)).lerp(shaftNightCol,weather.night*.9);
  quad.material=godRayMat;R.setRenderTarget(shaftRT);R.render(screen,ortho);
  // Dual-scale optical bloom pyramid: 1/2-res tight inner glow (bloomRTc) + 1/4-res wide cinema halo (bloomRTa).
  bloomExtractU.src.value=sceneRT.texture;
@@ -5845,6 +5839,11 @@ bike.position.set(center(s.distance)+s.lane,.035,0);bike.rotation.set(0,-Math.at
 land.position.set(bike.position.x*.92,0,0);
 if(farAlpsMesh)farAlpsMesh.position.x=bike.position.x*.065;
 const tourCycle=2160;
+const chPos=mod(s.distance,tourCycle);
+const wCh2=T.MathUtils.smoothstep(chPos,540,700)*(1-T.MathUtils.smoothstep(chPos,1220,1380));
+const wCh3=T.MathUtils.smoothstep(chPos,1220,1380)*(1-T.MathUtils.smoothstep(chPos,1980,2140));
+const wCh1=Math.max(0,1-wCh2-wCh3);
+mountainU.mChapter.value.set(wCh1,wCh2,wCh3);
 const castleZ=mod(s.distance+318,tourCycle)-368;
 castleEstate.position.set(0,0,castleZ);
 castleEstate.userData.horizonFade.value=T.MathUtils.smoothstep(castleZ,-165,-95);
@@ -5918,7 +5917,7 @@ if(!reset&&s.running){
  const lhNear=lighthouseEstate.visible?(1-T.MathUtils.smoothstep(Math.abs(lhZ+35),30,140)):0;
  sound.update(dt,s,weather,{bridgeZ,shelterNear:shelter.visible&&Math.abs(shelterZ)<10,depotId:Math.floor((s.distance+80)/266),millNear,aqNear,lhNear,abbeyCue:aqueductEstate.visible&&aqZ>-55&&aqZ<-25,lighthouseCue:lighthouseEstate.visible&&lhZ>-60&&lhZ<-30,lap});
 }
-if(s.time-hudTime>.08||reset){el("v").textContent=Math.round(s.speed*3.6);el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent="邮戳 "+s.score+" · "+Math.ceil(s.next-s.distance)+" m";const chEl=el("chapterLabel");if(chEl){const chD=mod(s.distance,2160);chEl.textContent=chD<580?"风车谷":chD<1280?"古渡槽":"灯塔湾";}el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
+if(s.time-hudTime>.08||reset){el("v").textContent=Math.round(s.speed*3.6);el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent="邮戳 "+s.score+" · "+Math.ceil(s.next-s.distance)+" m";const chEl=el("chapterLabel");if(chEl){const chD=mod(s.distance,2160);chEl.textContent=chD<620?"风车谷":chD<1300?"云岚古道":"布里吉斯湾";}el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
 function frame(now){if(!state.running)return;let dt=Math.min((now-last)/1000,.2);last=now;update(dt);draw(dt);raf=requestAnimationFrame(frame);}
 resize();draw(0,true);el("go").textContent="开始骑行　→";el("go").disabled=false;addEventListener("resize",()=>{resize();draw(0,true);});
 // QA_HOOK
