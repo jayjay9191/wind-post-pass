@@ -1261,122 +1261,180 @@ function treeGeometry(data){
  g.setIndex(new T.Uint16BufferAttribute(new Uint16Array(decodeBytes(data.i).buffer),1));
  g.computeBoundingSphere();return g;
 }
-// 512x512 ultra-crisp double-layered botanical compound leaves with delicate veins & sunlit young buds.
+// 512x512 Ghibli / Ghost of Tsushima 3-layer painterly + botanical leaf atlas:
+// species 0 = Scalloped Alpine Oak | species 1 = Airy Mountain Birch | species 2 = 5-Pointed Palmate Maple!
 function compoundLeaf(species){
  const tex=brushTexture(512,512,(g,w,h)=>{
   g.scale(2,2);
-  const deep=[['#264c36','#335f3d'],['#2e5437','#3e6840'],['#23493b','#305d48']][species];
-  const pigment=[['#447248','#689450','#9cba64','#c6d374'],['#4f7b4c','#79a157','#acc36c','#d3d77d'],['#3d6f52','#61915b','#92b66a','#bad078']][species];
-  // 1) Deeper cool-shaded interior shadow foliage layer gives each leaf card rich volumetric depth.
-  for(let b=0;b<18;b++){
-   const seed=species*521+b*83,cy=44+hash(seed+3)*138,cx=52+hash(seed+5)*152,r=18+hash(seed+7)*20;
-   for(let j=0;j<11;j++){
-    const a=hash(seed+j*19)*tau,dist=r*(.24+.76*hash(seed+j*29));
-    const lx=cx+Math.cos(a)*dist,ly=cy+Math.sin(a)*dist,len=10+hash(seed+j*13)*9.5;
-    g.save();g.translate(lx,ly);g.rotate(a);g.fillStyle=deep[j%2];g.beginPath();
-    g.moveTo(0,len*.48);g.bezierCurveTo(-len*.56,len*.12,-len*.40,-len*.52,0,-len*.84);
-    g.bezierCurveTo(len*.48,-len*.40,len*.46,len*.18,0,len*.48);g.fill();g.restore();
+  const deep=[['#1e4234','#2a553c'],['#254b36','#33603e'],['#1e4338','#2c5742']][species];
+  const pigment=[['#3f6f46','#66964c','#9ec260','#d2de78'],['#497848','#76a254','#b0c96a','#dce180'],['#386c4e','#5e9256','#96bc66','#c8d978']][species];
+  const drawLeaf=(len,kind)=>{
+   g.beginPath();
+   if(kind===2){
+    // Authentic 5-lobed palmate maple leaf silhouette (crisp green in Ch1, iconic Ghost of Tsushima momiji in Ch2!)
+    g.moveTo(0,len*.45);
+    g.lineTo(-len*.18,len*.18);g.lineTo(-len*.66,len*.22);g.lineTo(-len*.34,0);
+    g.lineTo(-len*.78,-len*.36);g.lineTo(-len*.26,-len*.26);g.lineTo(0,-len*.92);
+    g.lineTo(len*.26,-len*.26);g.lineTo(len*.78,-len*.36);g.lineTo(len*.34,0);
+    g.lineTo(len*.66,len*.22);g.lineTo(len*.18,len*.18);
+   }else if(kind===0){
+    // Scalloped Alpine Oak leaf with painterly broad lobes
+    g.moveTo(0,len*.52);
+    g.bezierCurveTo(-len*.52,len*.36,-len*.62,len*.04,-len*.36,-len*.10);
+    g.bezierCurveTo(-len*.68,-len*.28,-len*.48,-len*.68,0,-len*.88);
+    g.bezierCurveTo(len*.48,-len*.68,len*.68,-len*.28,len*.36,-len*.10);
+    g.bezierCurveTo(len*.62,len*.04,len*.52,len*.36,0,len*.52);
+   }else{
+    // Graceful pointed mountain birch / beech leaf
+    g.moveTo(0,len*.50);
+    g.bezierCurveTo(-len*.56,len*.14,-len*.42,-len*.52,0,-len*.86);
+    g.bezierCurveTo(len*.46,-len*.44,len*.48,len*.18,0,len*.50);
+   }
+   g.closePath();
+  };
+  // 1) Painterly volumetric core shadow bed (eliminates thin paper-card holes inside the crown)
+  for(let b=0;b<22;b++){
+   const seed=species*521+b*83,cy=54+hash(seed+3)*136,cx=54+hash(seed+5)*148,r=20+hash(seed+7)*22;
+   for(let j=0;j<12;j++){
+    const a=hash(seed+j*19)*tau,dist=r*(.18+.82*hash(seed+j*29));
+    const lx=cx+Math.cos(a)*dist,ly=cy+Math.sin(a)*dist,len=11.5+hash(seed+j*13)*10.5;
+    g.save();g.translate(lx,ly);g.rotate(a);g.fillStyle=deep[j%2];drawLeaf(len,species);g.fill();g.restore();
    }
   }
-  // 2) Crisp sunlit outer twigs, veined gradient leaflets & secondary lateral leaf veins.
-  for(let twig=0;twig<32;twig++){
-   const seed=species*711+twig*109,cy=34+hash(seed+3)*144,cx=46+hash(seed+5)*164;
-   const tilt=(cx-128)*.34,r=22+hash(seed+17)*26;
-   g.strokeStyle='#5a6841';g.lineWidth=1.6;g.beginPath();g.moveTo(cx-tilt,cy+r);g.quadraticCurveTo(cx+2,cy+4,cx+tilt*.24,cy-r*.42);g.stroke();
+  // 2) Mid-tone botanical sprays with delicate twigs & lateral venation
+  for(let twig=0;twig<34;twig++){
+   const seed=species*711+twig*109,cy=36+hash(seed+3)*146,cx=46+hash(seed+5)*164;
+   const tilt=(cx-128)*.32,r=23+hash(seed+17)*25;
+   g.strokeStyle='#4e5938';g.lineWidth=1.7;g.beginPath();g.moveTo(cx-tilt,cy+r);g.quadraticCurveTo(cx+2,cy+4,cx+tilt*.24,cy-r*.42);g.stroke();
    for(let j=0;j<19;j++){
-    const y=cy+r*(1-j/13.5),side=j%2?1:-1,x=cx-tilt*(1-j/18)+side*(2.6+Math.sin(j/19*Math.PI)*r*.57);
-    const a=side*(.50+.52*hash(seed+j*23)),len=8+hash(seed+j*17)*9.5;
+    const y=cy+r*(1-j/13.5),side=j%2?1:-1,x=cx-tilt*(1-j/18)+side*(2.8+Math.sin(j/19*Math.PI)*r*.56);
+    const a=side*(.48+.54*hash(seed+j*23)),len=9.2+hash(seed+j*17)*10.2;
     const baseCol=pigment[(j+twig)%9===0?2:(j+twig)%5<2?0:1];
-    const tipCol=pigment[(j+twig)%11===0?3:(j+twig)%3===0?2:1];
+    const tipCol=pigment[(j+twig)%7===0?3:(j+twig)%3===0?2:1];
     g.save();g.translate(x,y);g.rotate(a);
-    const gr=g.createLinearGradient(0,len*.45,0,-len*.82);
+    const gr=g.createLinearGradient(0,len*.45,0,-len*.88);
     gr.addColorStop(0,baseCol);gr.addColorStop(1,tipCol);
-    g.fillStyle=gr;g.beginPath();g.moveTo(0,len*.50);
-    g.bezierCurveTo(-len*.58,len*.15,-len*.42,-len*.51,0,-len*.84);
-    g.bezierCurveTo(len*.47,-len*.42,len*.48,len*.19,0,len*.50);g.fill();
-    g.strokeStyle='rgba(238,247,184,0.34)';g.lineWidth=.65;g.beginPath();
-    g.moveTo(0,len*.38);g.lineTo(0,-len*.66);
-    g.moveTo(0,len*.05);g.lineTo(-len*.24,-len*.18);g.moveTo(0,len*.05);g.lineTo(len*.24,-len*.18);
-    g.moveTo(0,-len*.22);g.lineTo(-len*.18,-len*.42);g.moveTo(0,-len*.22);g.lineTo(len*.18,-len*.42);
-    g.stroke();
-    g.restore();
+    g.fillStyle=gr;drawLeaf(len,species);g.fill();
+    g.strokeStyle='rgba(242,250,192,0.36)';g.lineWidth=.68;g.beginPath();
+    g.moveTo(0,len*.38);g.lineTo(0,-len*.68);
+    if(species===2){
+     g.moveTo(0,len*.08);g.lineTo(-len*.46,-len*.22);g.moveTo(0,len*.08);g.lineTo(len*.46,-len*.22);
+     g.moveTo(0,len*.18);g.lineTo(-len*.38,len*.14);g.moveTo(0,len*.18);g.lineTo(len*.38,len*.14);
+    }else{
+     g.moveTo(0,len*.05);g.lineTo(-len*.26,-len*.18);g.moveTo(0,len*.05);g.lineTo(len*.26,-len*.18);
+     g.moveTo(0,-len*.22);g.lineTo(-len*.20,-len*.42);g.moveTo(0,-len*.22);g.lineTo(len*.20,-len*.42);
+    }
+    g.stroke();g.restore();
    }
+  }
+  // 3) Sunlit painterly crown-tip leaf accents (Ghibli gouache top highlight clusters)
+  for(let k=0;k<28;k++){
+   const seed=species*937+k*53,ang=k*2.39996,rad=34+hash(seed+3)*62;
+   const lx=128+Math.cos(ang)*rad,ly=114+Math.sin(ang)*rad*.88,len=8.5+hash(seed+9)*7.5;
+   g.save();g.translate(lx,ly);g.rotate(ang+.4);
+   g.fillStyle=k%3?pigment[2]:pigment[3];drawLeaf(len,species);g.fill();g.restore();
   }
  });
  tex.anisotropy=R.capabilities.getMaxAnisotropy();return tex;
 }
-// Real Poly Haven CC0 Jolcham Oak Bark photogrammetry PBR (Diffuse + OpenGL Normal + biome root moss & grounding AO!)
+// Real Poly Haven CC0 Jolcham Oak Bark photogrammetry PBR (Diffuse + OpenGL Normal + 3-world root moss, lichen & Timefall rain sheen!)
 const treeBarkDiff=barkDiff.clone(),treeBarkNor=barkNor.clone();
 treeBarkDiff.repeat.set(1.6,3.8);treeBarkDiff.needsUpdate=true;
 treeBarkNor.repeat.set(1.6,3.8);treeBarkNor.needsUpdate=true;
-const stemMaterial=new T.MeshStandardMaterial({color:'#c6baa6',map:treeBarkDiff,normalMap:treeBarkNor,normalScale:new T.Vector2(1.18,1.18),roughness:.96});
+const stemMaterial=new T.MeshStandardMaterial({color:'#c6baa6',map:treeBarkDiff,normalMap:treeBarkNor,normalScale:new T.Vector2(1.24,1.24),roughness:.94});
 stemMaterial.onBeforeCompile=shader=>{
- shader.uniforms.chapterMix=mountainU.mChapter;
+ shader.uniforms.chapterMix=mountainU.mChapter;shader.uniforms.uWet=mountainU.mRain;
  shader.vertexShader='varying vec3 barkP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n barkP=position;');
- shader.fragmentShader='uniform vec3 chapterMix;varying vec3 barkP;\n'+shader.fragmentShader
+ shader.fragmentShader='uniform vec3 chapterMix;uniform float uWet;varying vec3 barkP;\n'+shader.fragmentShader
   .replace('#include <color_fragment>',`#include <color_fragment>
-  float lichen=smoothstep(.72,.96,sin(barkP.x*9.1+barkP.y*4.7)*cos(barkP.z*8.3-barkP.y*3.9))*smoothstep(.5,3.4,barkP.y);
-  float rootMoss=(1.-smoothstep(.04,1.65,barkP.y))*(.56+.40*sin(barkP.x*12.+barkP.z*11.));
-  float rootAO=1.-smoothstep(0.,.55,barkP.y);
-  vec3 mossTone=mix(vec3(.50,.86,.44),vec3(.78,.56,.30),chapterMix.y);
-  mossTone=mix(mossTone,vec3(.38,.54,.36),chapterMix.z);
-  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.76,.94,.74),lichen*.42);
-  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*mossTone,rootMoss*.82);
-  diffuseColor.rgb*=1.-rootAO*.26;`);
+  float lichen=smoothstep(.68,.95,sin(barkP.x*9.1+barkP.y*4.7)*cos(barkP.z*8.3-barkP.y*3.9))*smoothstep(.45,3.8,barkP.y);
+  float rootMoss=(1.-smoothstep(.04,1.75,barkP.y))*(.56+.40*sin(barkP.x*12.+barkP.z*11.));
+  float rootAO=1.-smoothstep(0.,.65,barkP.y);
+  // Biome bark tones: Ch1 warm Alpine oak -> Ch2 dark weathered Japanese cedar -> Ch3 wet storm-darkened boreal bark
+  vec3 biomeBark=mix(vec3(1.),vec3(.72,.62,.54),chapterMix.y*.78);
+  biomeBark=mix(biomeBark,vec3(.56,.62,.64),chapterMix.z*.82);
+  diffuseColor.rgb*=biomeBark;
+  vec3 mossTone=mix(vec3(.48,.86,.42),vec3(.82,.56,.28),chapterMix.y);
+  mossTone=mix(mossTone,vec3(.34,.56,.40),chapterMix.z);
+  vec3 lichTone=mix(vec3(.76,.94,.74),vec3(.74,.86,.88),chapterMix.z);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*lichTone,lichen*(.42+.24*chapterMix.z));
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*mossTone,rootMoss*.84);
+  diffuseColor.rgb*=1.-rootAO*.30;`)
+  .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(roughnessFactor,.52,clamp(uWet*.75+chapterMix.z*.45,0.,1.));`);
 };
-stemMaterial.customProgramCacheKey=()=>'oak-bark-photogrammetry-v2';
+stemMaterial.customProgramCacheKey=()=>'oak-bark-photogrammetry-v3';
 const treePaint=roadSpecies.map((meshes,species)=>{
  const leafMap=compoundLeaf(species);
- // Spherical/dome normal transfer + matte non-plastic surface + backlit chlorophyll SSS (inspired by SeedThree & douges.dev).
- const leaves=new T.MeshStandardMaterial({map:leafMap,roughness:.97,metalness:0,envMapIntensity:.18,vertexColors:true,alphaTest:.32,side:T.DoubleSide,alphaToCoverage:true});
+ // Ghibli / Zelda TotK / Ghost of Tsushima master foliage shader:
+ // Spherical dome normal transfer + cool/warm shadow ramp + dappled wind light + motorcycle wake + rain-wet Ch3 boreal sheen!
+ const leaves=new T.MeshStandardMaterial({map:leafMap,roughness:.94,metalness:0,envMapIntensity:.22,vertexColors:true,alphaTest:.30,side:T.DoubleSide,alphaToCoverage:true});
   leaves.onBeforeCompile=shader=>{
   shader.uniforms.breeze=grassClock;shader.uniforms.originStation=meadowOrigin;shader.uniforms.chapterMix=mountainU.mChapter;
-  shader.vertexShader='uniform float breeze,originStation;varying float canopyRim,crownLobe,crownTop,vTreeSeed;\n'+shader.vertexShader
+  shader.uniforms.uWake=bikeWake;shader.uniforms.uWet=mountainU.mRain;
+  shader.vertexShader='uniform float breeze,originStation;uniform vec4 uWake;varying float canopyRim,crownLobe,crownTop,vTreeSeed;varying vec3 vCrownW;\n'+shader.vertexShader
    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
-   vec3 domeN=normalize(position-vec3(0.,2.65,0.)+vec3(0.,1.42,0.));
-   objectNormal=normalize(mix(objectNormal,domeN,.84));`)
+   vec3 domeN=normalize(position-vec3(0.,2.55,0.)+vec3(0.,1.48,0.));
+   objectNormal=normalize(mix(objectNormal,domeN,.80));`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
    float st=originStation-instanceMatrix[3].z;
    vTreeSeed=fract(sin(floor(st*.25)*127.1+floor(instanceMatrix[3].x*.5)*311.7)*43758.5453);
-   float gust=sin(breeze*1.55+instanceMatrix[3].x*.22+st*.11);
-   float flutter=sin(breeze*3.7+position.z*2.1+position.x*1.6+instanceMatrix[3].x);
-   transformed.x+=gust*position.y*position.y*.0062+flutter*.024*uv.y;
-   transformed.y+=cos(breeze*2.9+position.x*1.9-position.z*1.5)*.014*uv.y;
-   canopyRim=smoothstep(.58,2.72,length(position.xz)*.82+max(0.,position.y-2.2)*.70);
-   crownLobe=.5+.5*(sin(position.x*1.95+position.z*1.55)*cos(position.y*1.65-position.x*.85));
-   crownTop=smoothstep(1.85,4.9,position.y);`);
-  shader.fragmentShader='uniform vec3 chapterMix;varying float canopyRim,crownLobe,crownTop,vTreeSeed;\n'+shader.fragmentShader
+   float gust=sin(breeze*1.55+instanceMatrix[3].x*.22+st*.11)+.35*sin(breeze*2.8+st*.27);
+   float flutter=sin(breeze*3.9+position.z*2.2+position.x*1.7+instanceMatrix[3].x);
+   float wakeD=length(vec2(instanceMatrix[3].x,instanceMatrix[3].z+uWake.w)-uWake.xy);
+   float wakeRustle=exp(-wakeD*wakeD*.018)*uWake.z*smoothstep(1.2,4.5,position.y);
+   transformed.x+=gust*position.y*position.y*.0064+(flutter*.026+sin(breeze*9.+position.y*2.)*.065*wakeRustle)*uv.y;
+   transformed.y+=cos(breeze*3.1+position.x*1.9-position.z*1.5)*.015*uv.y;
+   canopyRim=smoothstep(.48,2.68,length(position.xz)*.84+max(0.,position.y-2.1)*.72);
+   crownLobe=.5+.5*(sin(position.x*2.05+position.z*1.65)*cos(position.y*1.72-position.x*.92));
+   crownTop=smoothstep(1.75,4.85,position.y);
+   vCrownW=(instanceMatrix*vec4(transformed,1.)).xyz;`);
+  shader.fragmentShader='uniform vec3 chapterMix;uniform float breeze,uWet;varying float canopyRim,crownLobe,crownTop,vTreeSeed;varying vec3 vCrownW;\n'+shader.fragmentShader
    .replace('#include <color_fragment>',`#include <color_fragment>
-    float cavity=clamp(canopyRim*(.78+.32*crownLobe),0.,1.);
-    vec3 coreTone=mix(vec3(.48,.63,.74),vec3(.68,.80,.78),crownTop);
-    vec3 outerTone=mix(vec3(1.04,1.05,.93),vec3(1.22,1.18,.94),crownTop*.65+crownLobe*.35);
-    diffuseColor.rgb*=mix(coreTone,outerTone,cavity);
-    // Chapter 2 (Ghost of Tsushima): transform roadside groves into vivid crimson maple, fiery tangerine & golden ginkgo autumn forest!
+    float cavity=clamp(canopyRim*(.74+.36*crownLobe),0.,1.);
+    // Moving wind-dappled forest sunlight pattern across canopy clusters
+    float dapple=.5+.5*sin(vCrownW.x*.85+breeze*.65)*cos(vCrownW.z*.80-breeze*.48+vCrownW.y*.45);
+    // Chapter 1 (Ghibli / BotW): cool forest-teal inner shadow -> luminous sunlit lime-gold outer puffs
+    vec3 coreTone=mix(vec3(.38,.56,.68),vec3(.64,.78,.76),crownTop);
+    vec3 outerTone=mix(vec3(1.04,1.06,.92),vec3(1.26,1.22,.90),crownTop*.62+crownLobe*.38);
+    diffuseColor.rgb*=mix(coreTone,outerTone,cavity)*(.94+.12*dapple*crownTop);
+    // Chapter 2 (Ghost of Tsushima): deep burgundy-wine core shadow contrasting with blazing crimson/vermilion/ginkgo outer clusters!
     if(chapterMix.y>.005){
      float tLum=dot(diffuseColor.rgb,vec3(.299,.587,.114));
-     vec3 crimson=vec3(.96,.20,.14),tangerine=vec3(1.02,.44,.14),ginkgo=vec3(1.04,.74,.18);
-     vec3 autCol=vTreeSeed<.42?mix(crimson,tangerine,vTreeSeed/.42):vTreeSeed<.76?mix(tangerine,ginkgo,(vTreeSeed-.42)/.34):mix(vec3(.78,.15,.14),crimson,(vTreeSeed-.76)/.24);
-     autCol*=mix(.65,1.22,cavity)*clamp(tLum*1.85,.35,1.35);
-     diffuseColor.rgb=mix(diffuseColor.rgb,autCol,chapterMix.y*.92);
+     vec3 deepWine=vec3(.34,.06,.09);
+     vec3 crimson=vec3(.94,.16,.11),vermilion=vec3(1.04,.38,.10),ginkgo=vec3(1.06,.74,.14);
+     vec3 hiCol=vTreeSeed<.40?mix(crimson,vermilion,vTreeSeed/.40):vTreeSeed<.76?mix(vermilion,ginkgo,(vTreeSeed-.40)/.36):mix(vec3(.78,.11,.12),crimson,(vTreeSeed-.76)/.24);
+     vec3 autCol=mix(deepWine,hiCol,smoothstep(.12,.92,cavity))*clamp(tLum*1.92,.36,1.38);
+     diffuseColor.rgb=mix(diffuseColor.rgb,autCol,chapterMix.y*.94);
     }
-    // Chapter 3 (Death Stranding Iceland): cool subarctic dark pine & slate-moss muted canopy!
+    // Chapter 3 (Death Stranding Iceland): deep storm-spruce shadows + dimensional boreal pine-emerald + subtle damp crests!
     if(chapterMix.z>.005){
      float tLum=dot(diffuseColor.rgb,vec3(.299,.587,.114));
-     vec3 subarctic=mix(vec3(.16,.26,.25),vec3(.30,.38,.32),cavity)*clamp(tLum*1.65,.40,1.25);
-     diffuseColor.rgb=mix(diffuseColor.rgb,subarctic,chapterMix.z*.88);
+     vec3 boreCore=vec3(.08,.16,.15),boreMid=vec3(.18,.32,.27),boreTop=vec3(.30,.46,.38);
+     vec3 subarctic=mix(boreCore,mix(boreMid,boreTop,crownTop*.65+crownLobe*.35),smoothstep(.10,.95,cavity))*clamp(tLum*1.75,.40,1.30);
+     diffuseColor.rgb=mix(diffuseColor.rgb,subarctic,chapterMix.z*.92);
     }`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    // Subtle rain-damp sheen on wet outer foliage without silver IBL washout!
+    roughnessFactor=mix(roughnessFactor,.74,clamp(uWet*.55+chapterMix.z*.45,0.,1.)*canopyRim);`)
    .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);')
    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
     vec3 lDir=directionalLights[0].direction;
     vec3 vNrm=normalize(vViewPosition);
+    float ndl=dot(normal,lDir);
+    // Soft Ghibli cel-warm wrap + backlit chlorophyll SSS + silhouette rim + Ch3 subtle damp sky-rim
     float backlit=pow(max(1e-4,dot(vNrm,-normalize(lDir+normal*.26))),2.3);
-    float softWrap=smoothstep(-.42,.88,dot(normal,lDir));
-    float fresRim=pow(max(1e-4,1.-abs(dot(normal,vNrm))),2.6)*canopyRim*max(0.,dot(normal,lDir)+.35);
-    float sunFleck=smoothstep(.45,.95,crownLobe)*crownTop*max(0.,dot(normal,lDir)+.25);
-    vec3 treeSSS=mix(vec3(.56,.60,.18),vec3(.92,.36,.12),chapterMix.y);
-    treeSSS=mix(treeSSS,vec3(.24,.34,.28),chapterMix.z);
-    reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(treeSSS*backlit*canopyRim+vec3(.18,.20,.09)*softWrap*canopyRim+vec3(.22,.24,.12)*fresRim+vec3(.16,.18,.07)*sunFleck);
+    float softWrap=smoothstep(-.38,.78,ndl);
+    float fresRim=pow(max(1e-4,1.-abs(dot(normal,vNrm))),2.5)*canopyRim*max(0.,ndl+.38);
+    float sunFleck=smoothstep(.42,.92,crownLobe)*crownTop*max(0.,ndl+.25);
+    vec3 treeSSS=mix(vec3(.58,.64,.16),vec3(.98,.34,.08),chapterMix.y);
+    treeSSS=mix(treeSSS,vec3(.20,.38,.30),chapterMix.z);
+    reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(treeSSS*backlit*canopyRim+vec3(.18,.21,.09)*softWrap*canopyRim+vec3(.24,.26,.12)*fresRim+vec3(.18,.20,.08)*sunFleck);
+    if(chapterMix.z>.02){
+     float skyRim=pow(max(1e-4,1.-abs(dot(normal,vNrm))),2.6)*canopyRim*(.40+.60*crownTop);
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.36,.54,.52)*skyRim*chapterMix.z;
+    }
     #endif`);
  };
  return meshes.map((data,j)=>{
@@ -1405,7 +1463,7 @@ for(const mat of new Set(treePaint.flat().map(tree=>tree.material))){
    }
    #endif`);
  };
- mat.customProgramCacheKey=()=>key+'-grove-range';
+ mat.customProgramCacheKey=()=>key+'-grove-range-v2';
 }
 function placeGrove(chunk){
  const counts=[0,0,0],variation=col(0);
@@ -1413,26 +1471,32 @@ function placeGrove(chunk){
   const section=chunk-1+Math.floor(i/12),[x,s,k,seed]=treePlacement(section,i%12);
   const kind=mod(i%12+section,3),idx=counts[kind]++,models=treePaint[kind];
   const y=surface(x,s)-.06,z=chunk*20-s,yaw=hash(seed*97+51)*tau;
-  const height=k*(.83+.22*hash(seed*121+11)),spread=height*(.90+.22*hash(seed*87+9));
+  const chS=mod(s,2160),inCh3=chS>=1315&&chS<2095;
+  // In Ch3 Bridges Bay, sleeker proportions & selective thinning let our 32 towering Nordic Spruces dominate the skyline!
+  const ch3Trim=(inCh3&&mod(seed,5)<2)?0.001:(inCh3?.76:1.0);
+  const height=k*(.83+.22*hash(seed*121+11))*ch3Trim*(inCh3?1.12:1.0);
+  const spread=height*(.90+.22*hash(seed*87+9))*(inCh3?.76:1.0);
   for(const model of models)put(model,idx,x,y,z,spread,height,spread,0,yaw);
   variation.setRGB(.84+.14*hash(seed*19+15),.87+.12*hash(seed*23+17),.80+.15*hash(seed*17+21));
   models[1].setColorAt(idx,variation);
  }
  for(const pair of treePaint){for(const m of pair)m.instanceMatrix.needsUpdate=true;pair[1].instanceColor.needsUpdate=true;}
 }
-// The old postal oak has a split trunk, low bent boughs and overlapping masses under its sunlit crown.
+// The old postal oak has a split UV-mapped PolyHaven-bark trunk, low bent boughs, 3-world seasonal adaptation & dappled canopy shadows.
 const postalOak=new T.Group();strip.add(postalOak);
 {
- const xyz=[],rgb=[],indices=[],darkBark=col('#66563c'),warmBark=col('#a08a5d'),bark=col(0);
+ const xyz=[],uvs=[],rgb=[],indices=[],darkBark=col('#7e725e'),warmBark=col('#c2b59c'),bark=col(0);
  function bough(points,radii){
   const path=new T.CatmullRomCurve3(points.map(p=>V(...p))),steps=(points.length-1)*5,rings=9,frames=path.computeFrenetFrames(steps,false),base=xyz.length/3;
+  const plen=Math.max(1,path.getLength());
   for(let i=0;i<=steps;i++){
    const f=i/steps,axis=path.getPointAt(f),t=f*(radii.length-1),j=Math.min(radii.length-2,Math.floor(t)),radius=T.MathUtils.lerp(radii[j],radii[j+1],t-j);
-   for(let k=0;k<rings;k++){
-    const angle=k*tau/rings+.18*Math.sin(f*3),r=radius*(.96+.085*Math.sin(k*4.8+f*6.4));
+   for(let k=0;k<=rings;k++){
+    const kk=k%rings,angle=kk*tau/rings+.18*Math.sin(f*3),r=radius*(.96+.085*Math.sin(kk*4.8+f*6.4));
     const pos=axis.clone().addScaledVector(frames.normals[i],r*Math.cos(angle)).addScaledVector(frames.binormals[i],r*Math.sin(angle));
-    xyz.push(pos.x,pos.y,pos.z);bark.copy(darkBark).lerp(warmBark,.22+.42*hash(k*97+j*7)+.12*Math.sin(k*2+f*7));rgb.push(bark.r,bark.g,bark.b);
-    if(i){const u=base+(i-1)*rings+k,v=base+(i-1)*rings+(k+1)%rings;indices.push(u,v,u+rings,v,v+rings,u+rings);}
+    xyz.push(pos.x,pos.y,pos.z);uvs.push(k/rings*1.5,f*plen*.42);
+    bark.copy(darkBark).lerp(warmBark,.28+.38*hash(kk*97+j*7)+.10*Math.sin(kk*2+f*7));rgb.push(bark.r,bark.g,bark.b);
+    if(i&&k<rings){const stride=rings+1,u=base+(i-1)*stride+k,v=u+1;indices.push(u,v,u+stride,v,v+stride,u+stride);}
    }
   }
  }
@@ -1458,22 +1522,55 @@ const postalOak=new T.Group();strip.add(postalOak);
    crowns.push([x+spread*Math.cos(a),y+.18+hash(i*17+j)*1.24,z+spread*Math.sin(a),(1.61+.61*hash(i*31+j))*shoulder,1.05+.54*hash(i*9+j),(1.65+.45*hash(i+j*89))*shoulder]);
   }
  }
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(indices);geo.computeVertexNormals();
- const oakBark=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const oakBarkDiff=barkDiff.clone(),oakBarkNor=barkNor.clone();
+ oakBarkDiff.repeat.set(1.2,1.2);oakBarkDiff.needsUpdate=true;
+ oakBarkNor.repeat.set(1.2,1.2);oakBarkNor.needsUpdate=true;
+ const oakBark=new T.MeshStandardMaterial({vertexColors:true,map:oakBarkDiff,normalMap:oakBarkNor,normalScale:new T.Vector2(1.35,1.35),roughness:.94});
  oakBark.onBeforeCompile=shader=>{
+  shader.uniforms.chapterMix=mountainU.mChapter;shader.uniforms.uWet=mountainU.mRain;
   shader.vertexShader='varying vec3 oakP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n oakP=position;');
-  shader.fragmentShader='varying vec3 oakP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-  float flank=oakP.x*.89+oakP.z*.73,twist=sin(oakP.y*.84+flank*6.1)*.95+sin(oakP.y*2.4-flank*11.)*.32;
-  float furrow=sin(flank*37.+twist*2.)*.57+.43*sin(flank*72.-oakP.y*.9+twist);
-  diffuseColor.rgb*=.94+.17*furrow+.095*sin(flank*5.+oakP.y*.49);
-  `);
+  shader.fragmentShader='uniform vec3 chapterMix;uniform float uWet;varying vec3 oakP;\n'+shader.fragmentShader
+   .replace('#include <color_fragment>',`#include <color_fragment>
+   float rootMoss=(1.-smoothstep(.08,2.35,oakP.y))*(.52+.45*sin(oakP.x*5.5+oakP.z*4.8));
+   float barkLichen=smoothstep(.68,.95,sin(oakP.x*7.2+oakP.y*3.8)*cos(oakP.z*6.4-oakP.y*2.9))*smoothstep(1.2,7.5,oakP.y);
+   vec3 mTint=mix(vec3(.48,.84,.42),vec3(.82,.56,.28),chapterMix.y);mTint=mix(mTint,vec3(.34,.56,.42),chapterMix.z);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.68,.60),chapterMix.y*.7);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.66,.68),chapterMix.z*.78);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*mTint,rootMoss*.78);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.78,.94,.76),barkLichen*.42);`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   roughnessFactor=mix(roughnessFactor,.48,clamp(uWet*.75+chapterMix.z*.45,0.,1.));`);
  };
+ oakBark.customProgramCacheKey=()=>'postal-oak-photogrammetry-bark-v2';
  const wood=new T.Mesh(geo,oakBark);wood.castShadow=wood.receiveShadow=true;postalOak.add(wood);
- const leafMat=trees.material.clone();leafMat.color.set('#f5edd0');leafMat.roughness=.97;leafMat.envMapIntensity=.18;leafMat.onBeforeCompile=trees.material.onBeforeCompile;
+ const leafMat=trees.material.clone();leafMat.color.set('#f5edd0');leafMat.roughness=.94;leafMat.envMapIntensity=.20;
+ leafMat.onBeforeCompile=shader=>{
+  shader.uniforms.breeze=grassClock;shader.uniforms.chapterMix=mountainU.mChapter;shader.uniforms.uWet=mountainU.mRain;
+  shader.vertexShader='uniform float breeze;varying float oakH;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   oakH=smoothstep(5.2,10.5,instanceMatrix[3].y+position.y);
+   transformed.x+=sin(breeze*1.6+instanceMatrix[3].x*.4+instanceMatrix[3].z*.3)*.065*oakH;`);
+  shader.fragmentShader='uniform vec3 chapterMix;uniform float uWet;varying float oakH;\n'+shader.fragmentShader
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    diffuseColor.rgb*=mix(vec3(.52,.66,.74),vec3(1.18,1.16,.92),oakH);
+    if(chapterMix.y>.005){
+     float ol=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     vec3 autOak=mix(vec3(.36,.08,.10),vec3(.98,.40,.12),oakH)*clamp(ol*1.9,.42,1.35);
+     diffuseColor.rgb=mix(diffuseColor.rgb,autOak,chapterMix.y*.92);
+    }
+    if(chapterMix.z>.005){
+     float ol=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     vec3 iceOak=mix(vec3(.11,.20,.22),vec3(.34,.48,.44),oakH)*clamp(ol*1.85,.42,1.35);
+     diffuseColor.rgb=mix(diffuseColor.rgb,iceOak,chapterMix.z*.90);
+    }`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(roughnessFactor,.46,clamp(uWet*.65+chapterMix.z*.5,0.,1.));`);
+ };
+ leafMat.customProgramCacheKey=()=>'postal-oak-canopy-3world-v2';
  const crownMesh=new T.InstancedMesh(foliage,leafMat,crowns.length);
  for(const [i,[x,y,z,sx,sy,sz]] of crowns.entries()){
   put(crownMesh,i,x,y,z,sx*.77,sy*.76,sz*.77,.15*Math.sin(i),hash(i*91)*tau,.18*Math.cos(i*2));
-  crownMesh.setColorAt(i,col(i%5===0?'#9eab58':i%3===0?'#819b53':'#6b8c50'));
+  crownMesh.setColorAt(i,col(i%5===0?'#a8bb58':i%3===0?'#84a250':'#688c4e'));
  }
  const canopyShadow=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
  canopyShadow.onBeforeCompile=shader=>{
@@ -1497,17 +1594,29 @@ const postalOak=new T.Group();strip.add(postalOak);
  const sprayGeo=new T.BufferGeometry();sprayGeo.setAttribute('position',new T.Float32BufferAttribute(blades,3));sprayGeo.setAttribute('color',new T.Float32BufferAttribute(leafRGB,3));sprayGeo.setIndex(leafIdx);sprayGeo.computeVertexNormals();
  const sprayMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  sprayMat.onBeforeCompile=shader=>{
-  shader.uniforms.breeze=grassClock;shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;
+  shader.uniforms.breeze=grassClock;shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;shader.uniforms.chapterMix=mountainU.mChapter;
   shader.vertexShader='uniform float breeze;varying float oakSprayTop;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    transformed.y+=.048*sin(breeze*2.0+instanceMatrix[3].x*.9+instanceMatrix[3].z)*position.x;
    oakSprayTop=smoothstep(5.5,10.2,instanceMatrix[3].y);`);
-  shader.fragmentShader='uniform vec3 gSunDir,gSunCol;varying float oakSprayTop;\n'+shader.fragmentShader
-   .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=mix(vec3(.68,.78,.82),vec3(1.16,1.14,.96),oakSprayTop);')
+  shader.fragmentShader='uniform vec3 gSunDir,gSunCol,chapterMix;varying float oakSprayTop;\n'+shader.fragmentShader
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    diffuseColor.rgb*=mix(vec3(.56,.68,.76),vec3(1.22,1.18,.94),oakSprayTop);
+    if(chapterMix.y>.005){
+     float sl=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.42,.08,.10),vec3(1.02,.46,.14),oakSprayTop)*clamp(sl*1.9,.42,1.35),chapterMix.y*.92);
+    }
+    if(chapterMix.z>.005){
+     float sl=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.12,.22,.24),vec3(.38,.52,.48),oakSprayTop)*clamp(sl*1.85,.42,1.35),chapterMix.z*.90);
+    }`)
    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     vec3 vDir=normalize(vViewPosition),sunV=normalize((viewMatrix*vec4(gSunDir,0.)).xyz);
     float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.25))),2.5);
-    reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(.48,.52,.16)*sss*(.45+.55*oakSprayTop);`);
+    vec3 oakSss=mix(vec3(.48,.54,.16),vec3(.92,.36,.10),chapterMix.y);
+    oakSss=mix(oakSss,vec3(.24,.40,.38),chapterMix.z);
+    reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*oakSss*sss*(.45+.55*oakSprayTop);`);
  };
+ sprayMat.customProgramCacheKey=()=>'postal-oak-sprays-3world-v2';
  const spraysPerMass=matchMedia('(pointer:coarse)').matches?8:13,sprays=new T.InstancedMesh(sprayGeo,sprayMat,crowns.length*spraysPerMass);
  for(const [i,[x,y,z,sx,sy,sz]] of crowns.entries())for(let j=0;j<spraysPerMass;j++){
   const a=j*2.4+i*.52,h=1-2*(j+.5)/spraysPerMass,r=Math.sqrt(1-h*h),k=i*spraysPerMass+j;
@@ -1767,31 +1876,54 @@ const wfPalette=[col('#ffe07a'),col('#a4c4ff'),col('#ff9c88'),col('#fffaf0'),col
 for(let i=0;i<144;i++)wildflowers.setColorAt(i,wfPalette[i%wfPalette.length]);
 if(wildflowers.instanceColor)wildflowers.instanceColor.needsUpdate=true;
 
-// === MID-TIER ECOLOGY: FLUFFY NORMAL-TRANSFERRED SHRUBS (84) & GRACEFUL ROADSIDE SAPLINGS (32) ===
-// Bridges the visual gap between low meadow grass and tall canopy trees (Zelda TotK / Ghibli layered biome craft!).
+// === PROCEDURAL UV-MAPPED BRANCHING TREE SKELETON BUILDER (wraps real PolyHaven Oak Bark PBR seamlessly!) ===
+function buildBranchingTrunkGeo(branches){
+ const pos=[],uv=[],idx=[];
+ let vOff=0;
+ for(const [pts,radii,rings=7] of branches){
+  const curve=new T.CatmullRomCurve3(pts.map(p=>V(...p)));
+  const steps=(pts.length-1)*4,frames=curve.computeFrenetFrames(steps,false),len=Math.max(.5,curve.getLength());
+  const base=vOff;
+  for(let i=0;i<=steps;i++){
+   const f=i/steps,axis=curve.getPointAt(f),t=f*(radii.length-1),j=Math.min(radii.length-2,Math.floor(t));
+   const rad=T.MathUtils.lerp(radii[j],radii[j+1],t-j);
+   for(let k=0;k<=rings;k++){
+    const kk=k%rings,a=kk*tau/rings;
+    const p=axis.clone().addScaledVector(frames.normals[i],rad*Math.cos(a)).addScaledVector(frames.binormals[i],rad*Math.sin(a));
+    pos.push(p.x,p.y,p.z);uv.push(k/rings,f*len*.55);vOff++;
+    if(i&&k<rings){const st=rings+1,u=base+(i-1)*st+k,v=u+1;idx.push(u,v,u+st,v,v+st,u+st);}
+   }
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(idx);g.computeVertexNormals();return g;
+}
+
+// === MID-TIER ECOLOGY: FLUFFY NORMAL-TRANSFERRED SHRUBS (84) & ORGANIC FORKED ROADSIDE SAPLINGS (32) ===
 const shrubLeafTex=compoundLeaf(0);
-function buildFluffyClusterGeo(clumps){
+const mapleLeafAtlas=compoundLeaf(2);
+function buildFluffyClusterGeo(clumps,palette=['#527e42','#7ea850','#b4cf6e'],hMax=1.1,normalLift=.35){
  const pos=[],nrm=[],uv=[],colA=[],idx=[];
  let vOff=0;
- const cLow=col('#527e42'),cMid=col('#7ea850'),cTop=col('#b4cf6e'),cTmp=col(0);
- for(const [cx,cy,cz,rad] of clumps){
-  // 5 intersecting angled leaf-cards per puff with unified outward spherical normals (Normal Transfer)!
+ const cLow=col(palette[0]),cMid=col(palette[1]),cTop=col(palette[2]),cTmp=col(0);
+ for(const [cx,cy,cz,radX,radY=radX] of clumps){
   for(let k=0;k<5;k++){
-   const ya=k*tau/5+cx*3.1,pa=(k%2?.35:-.28);
+   const ya=k*tau/5+cx*3.1+cy*1.7,pa=(k%2?.36:-.28);
    const ca=Math.cos(ya),sa=Math.sin(ya),cp=Math.cos(pa),sp=Math.sin(pa);
-   const corners=[[-rad,-rad],[rad,-rad],[rad,rad],[-rad,rad]];
+   const corners=[[-radX,-radY],[radX,-radY],[radX,radY],[-radX,radY]];
    const uvs=[[0,0],[1,0],[1,1],[0,1]];
    for(let j=0;j<4;j++){
     const lx=corners[j][0],ly=corners[j][1];
     const rx=lx*ca-ly*sp*sa,ry=ly*cp,rz=lx*sa+ly*sp*ca;
     const vx=cx+rx,vy=cy+ry,vz=cz+rz;
     pos.push(vx,vy,vz);
-    // Spherical normal transfer radiating softly from the overall bush dome center!
-    const nv=V(vx,Math.max(.15,vy*.85+.35),vz).normalize();
+    const nv=V(vx,Math.max(.12,vy*.85+normalLift),vz).normalize();
     nrm.push(nv.x,nv.y,nv.z);
     uv.push(uvs[j][0],uvs[j][1]);
-    const hN=clamp((vy-.05)/1.1,0,1);
-    cTmp.copy(cLow).lerp(cMid,Math.min(1,hN*1.4)).lerp(cTop,Math.max(0,hN*1.3-.45));
+    const hN=clamp((vy-.05)/hMax,0,1);
+    cTmp.copy(cLow).lerp(cMid,Math.min(1,hN*1.38)).lerp(cTop,Math.max(0,hN*1.32-.42));
     colA.push(cTmp.r,cTmp.g,cTmp.b);
    }
    idx.push(vOff,vOff+1,vOff+2,vOff,vOff+2,vOff+3);vOff+=4;
@@ -1805,54 +1937,207 @@ function buildFluffyClusterGeo(clumps){
  g.setIndex(idx);return g;
 }
 const shrubGeo=buildFluffyClusterGeo([[0,.42,0,.52],[-.38,.32,.18,.40],[.36,.34,-.16,.42],[.08,.36,.36,.38],[-.12,.30,-.34,.36],[0,.74,0,.38]]);
-const saplingCrownGeo=buildFluffyClusterGeo([[0,1.65,0,.62],[-.38,1.35,.22,.46],[.36,1.42,-.18,.48],[0,2.10,0,.44]]);
-const shrubMat=new T.MeshStandardMaterial({map:shrubLeafTex,vertexColors:true,alphaTest:.30,alphaToCoverage:true,side:T.DoubleSide,roughness:.94,metalness:0,envMapIntensity:.18});
+// Graceful curved Y-forked sapling skeleton (replaces straight cylinder stick!) + fuller 7-puff asymmetrical crown!
+const saplingSkeletonGeo=buildBranchingTrunkGeo([
+ [[[0,-.12,0],[.05,.45,-.03],[-.04,1.02,.04],[-.08,1.58,.06],[.04,2.18,.02]],[.145,.092,.072,.052,.022],7],
+ [[[-.03,1.12,.04],[-.34,1.52,.16],[-.62,1.92,.26]],[.052,.034,.016],5],
+ [[[-.04,1.28,.05],[.28,1.66,-.12],[.58,2.04,-.24]],[.048,.032,.015],5],
+ [[[-.06,1.46,.05],[-.02,1.82,-.28],[.08,2.14,-.44]],[.042,.026,.014],5]
+]);
+const saplingCrownGeo=buildFluffyClusterGeo([
+ [.04,2.22,.02,.64],[-.56,1.96,.24,.50],[.54,2.06,-.22,.52],[.08,2.12,-.42,.46],
+ [-.18,1.72,-.12,.48],[.24,1.80,.28,.44],[.02,2.64,.04,.44]
+],['#4a753d','#7ca64e','#b6d270'],2.5,.25);
+
+const shrubMat=new T.MeshStandardMaterial({map:shrubLeafTex,vertexColors:true,alphaTest:.30,alphaToCoverage:true,side:T.DoubleSide,roughness:.92,metalness:0,envMapIntensity:.20});
 shrubMat.onBeforeCompile=shader=>{
- shader.uniforms.uTime=grassClock;shader.uniforms.uWake=bikeWake;shader.uniforms.chapterMix=mountainU.mChapter;shader.uniforms.originStation=meadowOrigin;
+ shader.uniforms.uTime=grassClock;shader.uniforms.uWake=bikeWake;shader.uniforms.chapterMix=mountainU.mChapter;shader.uniforms.originStation=meadowOrigin;shader.uniforms.uWet=mountainU.mRain;
  shader.vertexShader='uniform float uTime,originStation;uniform vec4 uWake;varying float shH,shSeed,shAhead;\n'+shader.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
-   shH=clamp(position.y/1.8,0.,1.);
+   shH=clamp(position.y/2.3,0.,1.);
    float st=originStation-instanceMatrix[3].z;
    shSeed=fract(sin(floor(st*.35)*127.1+floor(instanceMatrix[3].x*.6)*311.7)*43758.5453);
-   float sway=sin(uTime*2.1+instanceMatrix[3].x*.45+st*.18)*.065*shH;
+   float sway=sin(uTime*2.1+instanceMatrix[3].x*.45+st*.18)*.075*shH;
    transformed.x+=sway;
    vec2 sD=vec2(instanceMatrix[3].x,instanceMatrix[3].z+uWake.w)-uWake.xy;
    float sR=length(sD);
-   float sPush=exp(-sR*sR*.14)*uWake.z*shH*.22;
+   float sPush=exp(-sR*sR*.14)*uWake.z*shH*.24;
    vec2 sDir=sR>.01?sD/sR:vec2(1.,0.);
    transformed.x+=sDir.x*sPush;transformed.z+=sDir.y*sPush;`)
   .replace('#include <project_vertex>','#include <project_vertex>\n shAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
- shader.fragmentShader='uniform vec3 chapterMix;varying float shH,shSeed,shAhead;\n'+shader.fragmentShader
+ shader.fragmentShader='uniform vec3 chapterMix;uniform float uWet;varying float shH,shSeed,shAhead;\n'+shader.fragmentShader
   .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
-   if(shAhead>155.){
-    float sCov=1.-smoothstep(155.,205.,shAhead);
+   if(shAhead>164.){
+    float sCov=1.-smoothstep(164.,216.,shAhead);
     float sIgn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     if(smoothstep(.0,.45,sCov)<sIgn)discard;
    }`)
   .replace('#include <color_fragment>',`#include <color_fragment>
    if(chapterMix.y>.005){
     float sl=dot(diffuseColor.rgb,vec3(.30,.59,.11));
-    vec3 autSh=shSeed<.48?vec3(.92,.22,.14):shSeed<.80?vec3(.98,.48,.16):vec3(.98,.72,.20);
-    diffuseColor.rgb=mix(diffuseColor.rgb,autSh*clamp(sl*1.75,.45,1.35),chapterMix.y*.92);
+    vec3 autLo=vec3(.36,.07,.09);
+    vec3 autHi=shSeed<.48?vec3(.96,.18,.12):shSeed<.80?vec3(1.02,.42,.12):vec3(1.04,.74,.16);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(autLo,autHi,smoothstep(.15,.85,shH))*clamp(sl*1.85,.42,1.38),chapterMix.y*.94);
    }
    if(chapterMix.z>.005){
     float sl=dot(diffuseColor.rgb,vec3(.30,.59,.11));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.30,.24)*clamp(sl*1.65,.42,1.25),chapterMix.z*.90);
+    vec3 iceSh=mix(vec3(.09,.18,.16),vec3(.26,.42,.34),smoothstep(.15,.90,shH))*clamp(sl*1.75,.40,1.30);
+    diffuseColor.rgb=mix(diffuseColor.rgb,iceSh,chapterMix.z*.92);
    }`)
+  .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   roughnessFactor=mix(roughnessFactor,.74,clamp(uWet*.50+chapterMix.z*.45,0.,1.));`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    #if NUM_DIR_LIGHTS > 0
    vec3 lD=directionalLights[0].direction,vN=normalize(vViewPosition);
    float bLit=pow(max(1e-4,dot(vN,-normalize(lD+normal*.25))),2.4);
    float rimS=pow(max(1e-4,1.-abs(dot(normal,vN))),2.6)*shH;
-   vec3 sssCol=mix(vec3(.52,.58,.18),vec3(.88,.36,.12),chapterMix.y);
-   sssCol=mix(sssCol,vec3(.22,.32,.26),chapterMix.z);
-   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(sssCol*bLit*.65+vec3(.20,.22,.10)*rimS);
+   vec3 sssCol=mix(vec3(.54,.60,.16),vec3(.96,.34,.08),chapterMix.y);
+   sssCol=mix(sssCol,vec3(.20,.36,.28),chapterMix.z);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(sssCol*bLit*.65+vec3(.22,.24,.10)*rimS);
+   if(chapterMix.z>.02)reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.32,.48,.46)*rimS*chapterMix.z;
    #endif`);
 };
-shrubMat.customProgramCacheKey=()=>'fluffy-shrub-sapling-3world';
+shrubMat.customProgramCacheKey=()=>'fluffy-shrub-sapling-3world-v3';
 const roadsideShrubs=new T.InstancedMesh(shrubGeo,shrubMat,84);roadsideShrubs.frustumCulled=false;roadsideShrubs.castShadow=roadsideShrubs.receiveShadow=true;strip.add(roadsideShrubs);
-const saplingTrunks=new T.InstancedMesh(cyl,stemMaterial,32);saplingTrunks.frustumCulled=false;saplingTrunks.castShadow=true;strip.add(saplingTrunks);
+const saplingTrunks=new T.InstancedMesh(saplingSkeletonGeo,stemMaterial,32);saplingTrunks.frustumCulled=false;saplingTrunks.castShadow=true;strip.add(saplingTrunks);
 const saplingCrowns=new T.InstancedMesh(saplingCrownGeo,shrubMat,32);saplingCrowns.frustumCulled=false;saplingCrowns.castShadow=saplingCrowns.receiveShadow=true;strip.add(saplingCrowns);
+
+// === THREE-WORLD SIGNATURE ROADSIDE TREE SPECIES (breaks single-silhouette monotony across all 3 worlds!) ===
+// 1) Ch1 Windmill Valley: Tall Sculptural Mediterranean / Alpine Cypresses (Ghibli Porco Rosso / Italian Alps vertical rhythm!)
+const cypressTrunkGeo=buildBranchingTrunkGeo([[[[0,-.15,0],[.04,.8,0],[0,1.9,0]],[.22,.15,.08],6]]);
+const cypressClumps=[];
+for(let tier=0;tier<9;tier++){
+ const ty=1.4+tier*.68,r=Math.sin(Math.pow((tier+1)/9.5,.75)*Math.PI)*.92+.24;
+ const lean=tier*tier*.006;
+ cypressClumps.push([lean,ty,0,r*.92,r*1.05]);
+ if(tier<7)cypressClumps.push([lean+Math.cos(tier*2.4)*r*.38,ty+.12,Math.sin(tier*2.4)*r*.38,r*.65,r*.78]);
+}
+const cypressCrownGeo=buildFluffyClusterGeo(cypressClumps,['#2e5a40','#54864c','#8fb85c'],7.2,.45);
+const cypressMat=new T.MeshStandardMaterial({map:shrubLeafTex,vertexColors:true,alphaTest:.30,alphaToCoverage:true,side:T.DoubleSide,roughness:.93,metalness:0,envMapIntensity:.18});
+cypressMat.onBeforeCompile=shader=>{
+ shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
+ shader.vertexShader='uniform float uTime,originStation;varying float cyH,cyAhead;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+   cyH=clamp(position.y/7.2,0.,1.);
+   float st=originStation-instanceMatrix[3].z;
+   transformed.x+=sin(uTime*1.45+st*.09+instanceMatrix[3].x*.2)*cyH*cyH*.24;`)
+  .replace('#include <project_vertex>','#include <project_vertex>\n cyAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='varying float cyH,cyAhead;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+   if(cyAhead>164.){float cov=1.-smoothstep(164.,216.,cyAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   #if NUM_DIR_LIGHTS > 0
+   vec3 vN=normalize(vViewPosition),lD=directionalLights[0].direction;
+   float rim=pow(max(1e-4,1.-abs(dot(normal,vN))),2.6)*cyH*max(0.,dot(normal,lD)+.4);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.32,.38,.14)*rim;
+   #endif`);
+};
+cypressMat.customProgramCacheKey=()=>'ch1-alpine-cypress-v2';
+const ch1CypressTrunks=new T.InstancedMesh(cypressTrunkGeo,stemMaterial,22);ch1CypressTrunks.frustumCulled=false;ch1CypressTrunks.castShadow=true;strip.add(ch1CypressTrunks);
+const ch1CypressCrowns=new T.InstancedMesh(cypressCrownGeo,cypressMat,22);ch1CypressCrowns.frustumCulled=false;ch1CypressCrowns.castShadow=ch1CypressCrowns.receiveShadow=true;strip.add(ch1CypressCrowns);
+
+// 2) Ch2 Cloud-Mist Pass: Bonsai-Tiered Spreading Japanese Maples (curved gnarled trunks + horizontal layered momiji cloud-pads!)
+const ch2MapleTrunkGeo=buildBranchingTrunkGeo([
+ [[[0,-.18,0],[.22,.85,-.08],[-.12,1.88,.14],[.18,2.95,-.06],[.05,3.85,.08]],[.34,.24,.18,.11,.045],7],
+ [[[0.04,1.72,.10],[-.92,2.24,.46],[-1.95,2.52,.78]],[.14,.085,.032],5],
+ [[[.02,2.15,.08],[.96,2.68,-.38],[1.98,2.96,-.76]],[.13,.080,.030],5],
+ [[[.12,2.65,-.02],[-.35,3.28,-.82],[-.88,3.62,-1.52]],[.11,.068,.028],5],
+ [[[.10,2.85,.04],[.56,3.48,.78],[1.02,3.84,1.38]],[.10,.062,.025],5]
+]);
+const ch2MapleCrownGeo=buildFluffyClusterGeo([
+ // Wide horizontal tiered bonsai cloud-pads anchored to each spreading limb
+ [-1.85,2.78,.72,1.32,.84],[-1.12,2.62,.42,1.10,.72],
+ [1.88,3.22,-.72,1.34,.86],[1.15,3.06,-.38,1.12,.74],
+ [-.82,3.82,-1.44,1.24,.78],[.96,4.04,1.32,1.22,.76],
+ [.05,4.28,.08,1.38,.88],[.15,4.78,.04,1.02,.70]
+],['#521016','#c8281c','#ff8c24'],4.6,.35);
+const ch2MapleMat=new T.MeshStandardMaterial({map:mapleLeafAtlas,vertexColors:true,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.92,metalness:0,envMapIntensity:.20});
+ch2MapleMat.onBeforeCompile=shader=>{
+ shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
+ shader.vertexShader='uniform float uTime,originStation;varying float mpH,mpSeed,mpAhead;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+   mpH=clamp((position.y-2.0)/2.9,0.,1.);
+   float st=originStation-instanceMatrix[3].z;
+   mpSeed=fract(sin(floor(st*.3)*127.1+floor(instanceMatrix[3].x*.5)*311.7)*43758.5453);
+   transformed.x+=sin(uTime*1.65+st*.12+instanceMatrix[3].x*.25)*.14*mpH;
+   transformed.y+=cos(uTime*2.8+position.x*1.8+position.z*1.5)*.024*mpH;`)
+  .replace('#include <project_vertex>','#include <project_vertex>\n mpAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='varying float mpH,mpSeed,mpAhead;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+   if(mpAhead>164.){float cov=1.-smoothstep(164.,216.,mpAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
+  .replace('#include <color_fragment>',`#include <color_fragment>
+   float ml=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+   vec3 mCore=vec3(.30,.05,.08);
+   vec3 mOut=mpSeed<.42?vec3(.98,.16,.12):mpSeed<.76?vec3(1.04,.40,.10):vec3(1.08,.76,.14);
+   diffuseColor.rgb=mix(mCore,mOut,smoothstep(.08,.92,mpH))*clamp(ml*2.05,.38,1.42);`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   #if NUM_DIR_LIGHTS > 0
+   vec3 lD=directionalLights[0].direction,vN=normalize(vViewPosition);
+   float bLit=pow(max(1e-4,dot(vN,-normalize(lD+normal*.25))),2.2);
+   float rim=pow(max(1e-4,1.-abs(dot(normal,vN))),2.4)*mpH;
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(vec3(.96,.34,.08)*bLit*.78+vec3(.36,.18,.06)*rim);
+   #endif`);
+};
+ch2MapleMat.customProgramCacheKey=()=>'ch2-bonsai-maple-v2';
+const ch2MapleTrunks=new T.InstancedMesh(ch2MapleTrunkGeo,stemMaterial,24);ch2MapleTrunks.frustumCulled=false;ch2MapleTrunks.castShadow=true;strip.add(ch2MapleTrunks);
+const ch2MapleCrowns=new T.InstancedMesh(ch2MapleCrownGeo,ch2MapleMat,24);ch2MapleCrowns.frustumCulled=false;ch2MapleCrowns.castShadow=ch2MapleCrowns.receiveShadow=true;strip.add(ch2MapleCrowns);
+
+// 3) Ch3 Bridges Bay: Towering Wind-Swept Nordic / Icelandic Conifer Spruces (9-tier drooping pine boughs with crisp needle texture!)
+const ch3SpruceTrunkGeo=buildBranchingTrunkGeo([[[[0,-.22,0],[.05,2.2,-.04],[-.03,4.8,.05],[.02,7.4,0]],[.34,.20,.11,.025],7]]);
+const ch3SpruceCrownGeo=(()=>{
+ const pos=[],rgb=[],idx=[],c=col(0),cDark=col('#0c1e1a'),cMid=col('#1b382f'),cTip=col('#365a49');
+ for(let tier=0;tier<9;tier++){
+  const top=2.65+tier*.68,base=1.15+tier*.66,radius=2.15*(1-tier*.095);
+  const fronds=tier>6?10:15;
+  for(let j=0;j<fronds;j++){
+   const n=tier*53+j*17,a=j*tau/fronds+tier*.68,r=radius*(.74+.36*hash(n)),h=base+.22*hash(n+2);
+   const first=pos.length/3;
+   for(const [wA,dist,y,sh] of [[-.22,.64,h+.24,.28],[0,1.0,h-.08,.48],[.22,.64,h+.22,.56],[.02,.22,top-.14,.78],[0,0,top,.46]]){
+    pos.push(Math.sin(a+wA)*dist*r,y,Math.cos(a+wA)*dist*r);
+    c.copy(cDark).lerp(cMid,.28+.38*tier/8).lerp(cTip,sh*.62+.18*hash(n+7));
+    rgb.push(c.r,c.g,c.b);
+   }
+   idx.push(first,first+1,first+3,first+1,first+2,first+3,first,first+3,first+4,first+2,first+4,first+3);
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+ g.setIndex(idx);g.computeVertexNormals();
+ const nm=g.attributes.normal;
+ for(let i=0;i<nm.count;i++){
+  const sn=V(pos[i*3],pos[i*3+1]*.35+1.2,pos[i*3+2]).normalize();
+  nm.setXYZ(i,T.MathUtils.lerp(nm.getX(i),sn.x,.62),T.MathUtils.lerp(nm.getY(i),sn.y,.62),T.MathUtils.lerp(nm.getZ(i),sn.z,.62));
+ }
+ return g;
+})();
+const ch3SpruceMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88,metalness:0,envMapIntensity:.12});
+ch3SpruceMat.onBeforeCompile=shader=>{
+ shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
+ shader.vertexShader='uniform float uTime,originStation;varying float spH,spAhead;varying vec3 spP;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+   spH=clamp(position.y/8.4,0.,1.);spP=position;
+   float st=originStation-instanceMatrix[3].z;
+   transformed.x+=sin(uTime*1.35+st*.08+instanceMatrix[3].x*.18)*spH*spH*.26;`)
+  .replace('#include <project_vertex>','#include <project_vertex>\n spAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='varying float spH,spAhead;varying vec3 spP;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+   if(spAhead>164.){float cov=1.-smoothstep(164.,216.,spAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
+  .replace('#include <color_fragment>',`#include <color_fragment>
+   // Procedural conifer needle micro-striations & bough-underside cavity darkening (eliminates smooth low-poly triangle look!)
+   float needleGrain=sin(spP.x*26.+spP.y*14.)*cos(spP.z*26.-spP.y*18.);
+   float needleTuft=sin(spP.x*9.5-spP.z*8.5+spP.y*6.2);
+   float innerAO=smoothstep(.25,1.65,length(spP.xz));
+   diffuseColor.rgb*=(.72+.28*innerAO)*(.90+.14*needleGrain+.10*needleTuft);`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   vec3 vN=normalize(vViewPosition);
+   float wetRim=pow(max(1e-4,1.-abs(dot(normal,vN))),2.6)*(.35+.65*spH);
+   float upSky=smoothstep(.15,.90,normal.y);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*(vec3(.42,.60,.56)*wetRim+vec3(.16,.24,.24)*upSky);`);
+};
+ch3SpruceMat.customProgramCacheKey=()=>'ch3-nordic-spruce-v2';
+const ch3SpruceTrunks=new T.InstancedMesh(ch3SpruceTrunkGeo,stemMaterial,32);ch3SpruceTrunks.frustumCulled=false;ch3SpruceTrunks.castShadow=true;strip.add(ch3SpruceTrunks);
+const ch3SpruceCrowns=new T.InstancedMesh(ch3SpruceCrownGeo,ch3SpruceMat,32);ch3SpruceCrowns.frustumCulled=false;ch3SpruceCrowns.castShadow=ch3SpruceCrowns.receiveShadow=true;strip.add(ch3SpruceCrowns);
 
 function stockFieldBoundary(chunk){
  const origin=chunk*20,oakStation=48+Math.ceil((origin-36-48)/266)*266,x=center(oakStation)-12.2;
@@ -1949,7 +2234,7 @@ function stockFieldBoundary(chunk){
  wildflowers.count=wfCnt;wildflowers.instanceMatrix.needsUpdate=true;
  if(wildflowers.instanceColor)wildflowers.instanceColor.needsUpdate=true;
 
- // Stock mid-tier fluffy shrubs (|offset| = 5.4..12.8 m) & graceful roadside saplings (|offset| = 6.6..14.0 m) cleanly outside road & landmarks!
+ // Stock mid-tier fluffy shrubs (|offset| = 5.4..12.8 m) & organic Y-forked roadside saplings (|offset| = 6.8..14.4 m)
  let shCnt=0,sapCnt=0;
  const shStart=Math.floor((origin-20)/6)*6;
  for(let s=shStart;s<origin+240&&shCnt<84;s+=6){
@@ -1970,13 +2255,50 @@ function stockFieldBoundary(chunk){
   if(side>0&&Math.abs(mod(s-63+133,266)-133)<15.5)continue;
   const wallPh=mod(s-48+133,266)-133;
   if(side<0&&wallPh>=-35&&wallPh<=50&&off<8.6)continue;
-  const tx=center(s)+side*off,ty=surface(tx,s),sc=.82+hash(n+9)*.58;
-  const lean=.08*Math.sin(n);
-  put(saplingTrunks,sapCnt,tx,ty+.78*sc,origin-s,.075*sc,1.62*sc,.075*sc,lean,hash(n+19)*tau,lean*.6);
-  put(saplingCrowns,sapCnt++,tx,ty-.04,origin-s,sc,sc,sc,lean*.5,hash(n+19)*tau,lean*.4);
+  const tx=center(s)+side*off,ty=surface(tx,s),sc=.84+hash(n+9)*.54;
+  const yaw=hash(n+19)*tau,lean=.06*Math.sin(n);
+  put(saplingTrunks,sapCnt,tx,ty-.04,origin-s,sc,sc,sc,lean,yaw,lean*.5);
+  put(saplingCrowns,sapCnt++,tx,ty-.04,origin-s,sc,sc,sc,lean,yaw,lean*.5);
  }
  saplingTrunks.count=sapCnt;saplingTrunks.instanceMatrix.needsUpdate=true;
  saplingCrowns.count=sapCnt;saplingCrowns.instanceMatrix.needsUpdate=true;
+
+ // Stock Three-World Signature Roadside Tree Species cleanly outside road, bridges, depots & stone walls!
+ let cyCnt=0,mpCnt=0,spCnt=0;
+ const sigStart=Math.floor((origin-20)/13)*13;
+ for(let s=sigStart;s<origin+235;s+=13){
+  if(Math.abs(mod(s-169+246,492)-246)<20)continue;
+  const n=s*137+59,side=hash(n)>.5?1:-1,off=7.6+hash(n+7)*9.8;
+  if(side>0&&Math.abs(mod(s-63+133,266)-133)<16.5)continue;
+  const wallPh=mod(s-48+133,266)-133;
+  if(side<0&&wallPh>=-35&&wallPh<=50&&off<9.8)continue;
+  const chS=mod(s,2160),tx=center(s)+side*off,ty=surface(tx,s),yaw=hash(n+23)*tau;
+  if((chS<575||chS>=2115)&&cyCnt<22&&hash(n+31)>.26){
+   const sc=.86+hash(n+11)*.52;
+   put(ch1CypressTrunks,cyCnt,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
+   put(ch1CypressCrowns,cyCnt++,tx,ty-.05,origin-s,sc,sc,sc,0,yaw,0);
+  }else if(chS>=605&&chS<1295&&mpCnt<24&&hash(n+37)>.18){
+   const sc=.88+hash(n+13)*.44;
+   put(ch2MapleTrunks,mpCnt,tx,ty-.06,origin-s,sc,sc,sc,0,yaw,0);
+   put(ch2MapleCrowns,mpCnt++,tx,ty-.06,origin-s,sc,sc,sc,0,yaw,0);
+  }else if(chS>=1315&&chS<2095&&spCnt<32){
+   const sc=.85+hash(n+17)*.62;
+   put(ch3SpruceTrunks,spCnt,tx,ty-.08,origin-s,sc,sc,sc,0,yaw,0);
+   put(ch3SpruceCrowns,spCnt++,tx,ty-.08,origin-s,sc,sc,sc,0,yaw,0);
+   // Secondary companion spruce deeper on the flank for authentic Icelandic conifer clusters!
+   if(spCnt<32&&hash(n+41)>.42){
+    const tx2=tx+side*(3.8+hash(n+43)*4.2),s2=s+3.4,ty2=surface(tx2,s2),sc2=sc*(.72+hash(n+47)*.45);
+    put(ch3SpruceTrunks,spCnt,tx2,ty2-.08,origin-s2,sc2,sc2,sc2,0,yaw+1.7,0);
+    put(ch3SpruceCrowns,spCnt++,tx2,ty2-.08,origin-s2,sc2,sc2,sc2,0,yaw+1.7,0);
+   }
+  }
+ }
+ ch1CypressTrunks.count=cyCnt;ch1CypressTrunks.instanceMatrix.needsUpdate=true;
+ ch1CypressCrowns.count=cyCnt;ch1CypressCrowns.instanceMatrix.needsUpdate=true;
+ ch2MapleTrunks.count=mpCnt;ch2MapleTrunks.instanceMatrix.needsUpdate=true;
+ ch2MapleCrowns.count=mpCnt;ch2MapleCrowns.instanceMatrix.needsUpdate=true;
+ ch3SpruceTrunks.count=spCnt;ch3SpruceTrunks.instanceMatrix.needsUpdate=true;
+ ch3SpruceCrowns.count=spCnt;ch3SpruceCrowns.instanceMatrix.needsUpdate=true;
 }
 
 
@@ -2660,16 +2982,16 @@ function stockWaypoints(chunk){
 // Bake the same three trees into small cutouts for the static hillside groves.
 const distantLeafMats=[];
 function treePortrait(pair){
- const target=new T.WebGLRenderTarget(256,256,{samples:2});
+ const target=new T.WebGLRenderTarget(512,512,{samples:2});
  target.texture.colorSpace=T.SRGBColorSpace;
  const stage=new T.Scene(),camera=new T.OrthographicCamera(-4,4,7.3,-.15,.1,30);
  camera.position.set(0,0,12);camera.lookAt(0,0,0);
  const skyLight=new T.HemisphereLight(0xfff6db,0xaac59c,1.35),key=new T.DirectionalLight(0xffecca,2.45);key.position.set(-4,6,4);stage.add(skyLight,key);
  for(const m of pair){const clone=new T.Mesh(m.geometry,m.material.clone());clone.material.alphaToCoverage=false;stage.add(clone);}
  const clear=R.getClearColor(col(0)),alpha=R.getClearAlpha();R.setClearColor(0x000000,0);R.setRenderTarget(target);R.render(stage,camera);
- const raw=new Uint8Array(256*256*4);R.readRenderTargetPixels(target,0,0,256,256,raw);R.setRenderTarget(null);R.setClearColor(clear,alpha);
+ const raw=new Uint8Array(512*512*4);R.readRenderTargetPixels(target,0,0,512,512,raw);R.setRenderTarget(null);R.setClearColor(clear,alpha);
  target.dispose();for(const m of stage.children)if(m.isMesh)m.material.dispose();
- const map=new T.DataTexture(raw,256,256,T.RGBAFormat);map.colorSpace=T.SRGBColorSpace;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
+ const map=new T.DataTexture(raw,512,512,T.RGBAFormat);map.colorSpace=T.SRGBColorSpace;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
  return map;
 }
 const portraitGeometry=cardGeometry(false);
@@ -3093,7 +3415,22 @@ for(const [key,[positions,normals,uvs,occlusion]] of Object.entries(abbeyBatches
   }
  }
  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('color',new T.Float32BufferAttribute(tints,3));geom.setIndex(idx);geom.computeVertexNormals();
- const needles=new T.InstancedMesh(geom,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),roots.length);
+ const cNm=geom.attributes.normal;
+ for(let i=0;i<cNm.count;i++){
+  const sn=V(pos[i*3],pos[i*3+1]*.45+.34,pos[i*3+2]).normalize();
+  cNm.setXYZ(i,T.MathUtils.lerp(cNm.getX(i),sn.x,.66),T.MathUtils.lerp(cNm.getY(i),sn.y,.66),T.MathUtils.lerp(cNm.getZ(i),sn.z,.66));
+ }
+ const cNeedleMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ cNeedleMat.onBeforeCompile=shader=>{
+  shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;shader.uniforms.uTime=grassClock;
+  shader.vertexShader='uniform float uTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=sin(uTime*1.3+instanceMatrix[3].x*.22+instanceMatrix[3].z*.18)*position.y*position.y*.035;');
+  shader.fragmentShader='uniform vec3 gSunDir,gSunCol;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   vec3 vDir=normalize(vViewPosition),sunV=normalize((viewMatrix*vec4(gSunDir,0.)).xyz);
+   float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.25))),2.5);
+   reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(.36,.42,.14)*sss;`);
+ };
+ cNeedleMat.customProgramCacheKey=()=>'citadel-spruce-sss-v2';
+ const needles=new T.InstancedMesh(geom,cNeedleMat,roots.length);
  const bark=new T.InstancedMesh(cyl,material('#675946'),roots.length);
  roots.forEach(([x,y,z,h],i)=>{put(needles,i,x,y,z,h,h,h,0,i*2.4);put(bark,i,x,y+h*.38,z,h*.023,h*.76,h*.023);});
  castleEstate.add(bark,needles);
@@ -3219,43 +3556,52 @@ function buildConiferSet(parent,roots,darkHex='#2b4a42',midHex='#456a4d',lightHe
  }
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  mat.onBeforeCompile=shader=>{
-  shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;
-  shader.fragmentShader='uniform vec3 gSunDir,gSunCol;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;shader.uniforms.uTime=grassClock;shader.uniforms.chapterMix=mountainU.mChapter;
+  shader.vertexShader='uniform float uTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=sin(uTime*1.35+instanceMatrix[3].x*.18+instanceMatrix[3].z*.16)*position.y*position.y*.038;');
+  shader.fragmentShader='uniform vec3 gSunDir,gSunCol,chapterMix;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    vec3 vDir=normalize(vViewPosition),sunV=normalize((viewMatrix*vec4(gSunDir,0.)).xyz);
    float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.25))),2.6);
-   reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(.32,.38,.12)*sss;`);
+   float wetRim=pow(max(1e-4,1.-abs(dot(normal,vDir))),2.5)*chapterMix.z;
+   reflectedLight.directDiffuse+=diffuseColor.rgb*(gSunCol*vec3(.34,.40,.14)*sss+vec3(.34,.50,.48)*wetRim);`);
  };
- mat.customProgramCacheKey=()=>'alpine-spruce-sss-'+darkHex;
+ mat.customProgramCacheKey=()=>'alpine-spruce-sss-v2-'+darkHex;
  const leaves=new T.InstancedMesh(geo,mat,roots.length);
- const trunks=new T.InstancedMesh(cyl,material('#5d4a3a'),roots.length);
+ const hillBarkMat=new T.MeshStandardMaterial({color:'#6b5a49',map:barkDiff,normalMap:barkNor,normalScale:new T.Vector2(1.1,1.1),roughness:.94});
+ const trunks=new T.InstancedMesh(cyl,hillBarkMat,roots.length);
  roots.forEach(([x,y,z,h],i)=>{
   put(leaves,i,x,y,z,h,h,h,0,hash(i*47+9)*tau);
-  put(trunks,i,x,y+h*.36,z,h*.024,h*.72,h*.024);
+  put(trunks,i,x,y+h*.36,z,h*.026,h*.72,h*.026);
  });
  leaves.castShadow=leaves.receiveShadow=true;trunks.castShadow=true;
  parent.add(trunks,leaves);
 }
 
-// Crimson & golden autumn Japanese maple trees for Chapter 2 (Ghost of Tsushima highland signature!)
+// Crimson & golden autumn Japanese bonsai-tiered maple trees for Chapter 2 (Ghost of Tsushima highland signature!)
 function buildMapleGrove(parent,spots){
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ const mat=new T.MeshStandardMaterial({map:mapleLeafAtlas,vertexColors:true,alphaTest:.28,alphaToCoverage:true,side:T.DoubleSide,roughness:.92,metalness:0,envMapIntensity:.22});
  mat.onBeforeCompile=shader=>{
-  shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;
-  shader.fragmentShader='uniform vec3 gSunDir,gSunCol;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-   vec3 vDir=normalize(vViewPosition),sunV=normalize((viewMatrix*vec4(gSunDir,0.)).xyz);
-   float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.25))),2.4);
-   reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(.55,.28,.10)*sss;`);
+  shader.uniforms.gSunDir=grassSunDir;shader.uniforms.gSunCol=grassSunCol;shader.uniforms.uTime=grassClock;
+  shader.vertexShader='uniform float uTime;varying float hmH;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   hmH=clamp((position.y-2.0)/2.9,0.,1.);
+   transformed.x+=sin(uTime*1.5+instanceMatrix[3].x*.2+instanceMatrix[3].z*.15)*.14*hmH;`);
+  shader.fragmentShader='uniform vec3 gSunDir,gSunCol;varying float hmH;\n'+shader.fragmentShader
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    diffuseColor.rgb*=mix(vec3(.38,.12,.14),vec3(1.18,1.08,.92),smoothstep(.1,.92,hmH));`)
+   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    vec3 vDir=normalize(vViewPosition),sunV=normalize((viewMatrix*vec4(gSunDir,0.)).xyz);
+    float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.25))),2.3);
+    reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(.88,.34,.08)*sss;`);
  };
- mat.customProgramCacheKey=()=>'tsushima-maple-sss';
- const crowns=new T.InstancedMesh(foliage,mat,spots.length*2);
- const trunks=new T.InstancedMesh(cyl,cedarDarkMat,spots.length);
- const mapCols=[col('#c83e2b'),col('#dd642a'),col('#e6a032'),col('#b42e28')];
+ mat.customProgramCacheKey=()=>'tsushima-bonsai-maple-sss-v2';
+ const hillCedarMat=new T.MeshStandardMaterial({color:'#5a463a',map:barkDiff,normalMap:barkNor,normalScale:new T.Vector2(1.2,1.2),roughness:.92});
+ const crowns=new T.InstancedMesh(ch2MapleCrownGeo,mat,spots.length);
+ const trunks=new T.InstancedMesh(ch2MapleTrunkGeo,hillCedarMat,spots.length);
+ const mapCols=[col('#d83222'),col('#ee5c20'),col('#f2a224'),col('#be2420')];
  spots.forEach(([x,y,z,sc],i)=>{
-  put(trunks,i,x,y+2.1*sc,z,.24*sc,4.4*sc,.24*sc,.08*Math.sin(i),hash(i*17)*tau,.09*Math.cos(i));
-  put(crowns,i*2,x,y+4.4*sc,z,2.5*sc,1.7*sc,2.5*sc,0,hash(i*31)*tau);
-  put(crowns,i*2+1,x+1.1*sc*Math.cos(i),y+5.1*sc,z+1.1*sc*Math.sin(i),1.8*sc,1.35*sc,1.8*sc,0,hash(i*53)*tau);
-  crowns.setColorAt(i*2,mapCols[i%mapCols.length]);
-  crowns.setColorAt(i*2+1,mapCols[(i+1)%mapCols.length]);
+  const yaw=hash(i*31)*tau,s=sc*1.35;
+  put(trunks,i,x,y-.12,z,s,s,s,0,yaw,0);
+  put(crowns,i,x,y-.12,z,s,s,s,0,yaw,0);
+  crowns.setColorAt(i,mapCols[i%mapCols.length]);
  });
  crowns.castShadow=crowns.receiveShadow=true;trunks.castShadow=true;
  parent.add(trunks,crowns);
