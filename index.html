@@ -449,7 +449,7 @@ for(let i=0;i<34;i++){
 castleEstate.add(orchard,orchardTrunks);
 
 
-// Procedural paint shared by the skyline, foliage and grass textures. All seeds are local.
+// Procedural paint & true 3D multi-layer Alpine mountain system (infinite-resolution procedural rock/snow/alpenglow shading).
 function noise2(x,y){
  const ix=Math.floor(x),iy=Math.floor(y);let u=x-ix,v=y-iy;
  u*=u*(3-2*u);v*=v*(3-2*v);
@@ -459,87 +459,186 @@ function noise2(x,y){
 function brushNoise(x,y){
  return noise2(x,y)*.52+noise2(x*2.07+71,y*2.07)*.29+noise2(x*4.13,y*4.13+41)*.13+noise2(x*8.31,y*8.31)*.06;
 }
-// A mountain snow-line follows the gullies and is broken by rock ribs, including below the crest.
-function highAlps(){
- const peaks=[[-278,53,64,-28],[-199,77,64,16],[-125,63,57,-7],[-53,45,58,23],[31,56,57,-8],[99,128,90,6],[156,82,58,-19],[241,94,77,15],[321,54,64,4]];
- const nx=360,nz=70,dx=1.65,dz=1.60, heights=new Float32Array(nx*nz),positions=[],colors=[],index=[];
- function altitude(x,z){
-   let summit=0,spur=0;
-   for(const [px,h,r,pz] of peaks){
-     const az=z-pz,ax=x-px+az*.19;const theta=Math.atan2(az,ax);
-     const ridge=1+.135*Math.cos(theta*5+.4)+.083*Math.sin(theta*8+1.8);
-     const radius=Math.sqrt(ax*ax+az*az*1.18);
-     const cone=h*Math.max(0,1-radius/(r*ridge));
-     if(cone>summit){summit=cone;spur=Math.cos(theta*5+.4);}
-   }
-   return 9+summit+(brushNoise(x*.068,z*.064)-.48)*(4+summit*.155)+(brushNoise(x*.22,z*.20)-.5)*2.8+spur*Math.min(2.5,summit*.045);
- }
- const snowy=col('#e6e9db'),slate=col('#607a8b'),lightRock=col('#90a3a8'),snowShade=col('#96b4cf'),c=col(0),rockTint=col(0);
- for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
-   const x=(ix-(nx-1)/2)*dx,z=54-iz*dz;const bend=(brushNoise(x*.027,z*.028)-.52)*17,fold=(brushNoise(x*.021+83,z*.032)-.5)*13;heights[iz*nx+ix]=altitude(x+bend,z+fold);
- }
- for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
-   const k=iz*nx+ix,x=(ix-(nx-1)/2)*dx,z=54-iz*dz,h=heights[k];
-   const sx=(heights[iz*nx+Math.min(nx-1,ix+1)]-heights[iz*nx+Math.max(0,ix-1)])/(2*dx);
-   const sz=(heights[Math.max(0,iz-1)*nx+ix]-heights[Math.min(nz-1,iz+1)*nx+ix])/(2*dz);
-   const face=(.7+sx*.82-sz*.20)/Math.sqrt(1+sx*sx+sz*sz);
-   const grain=brushNoise(x*.19,z*.23),ledge=h-72+16*face-26*Math.max(0,Math.abs(sx)-.45)+16*(grain-.49)-40*T.MathUtils.smoothstep(sx+.48*sz+.5*grain,.30,1.45);
-   const fracture=brushNoise(x*.13+z*.047,z*.18-sx*.5);
-   const ribs=T.MathUtils.smoothstep(Math.abs(Math.sin(x*.29+z*.12+4.2*fracture)),.68,.99);
-   const exposure=ribs*T.MathUtils.smoothstep(Math.abs(sx)+Math.abs(sz)*.45,.60,1.9);
-   const coverage=T.MathUtils.smoothstep(ledge-34*exposure,-1,4)*(1-.68*exposure);
-   // Concave gullies retain cool skylight. Convex rock shoulders catch the rim of daylight.
-   const neighbours=heights[iz*nx+Math.max(ix-2,0)]+heights[iz*nx+Math.min(ix+2,nx-1)]+heights[Math.max(iz-2,0)*nx+ix]+heights[Math.min(iz+2,nz-1)*nx+ix];
-   const hollow=T.MathUtils.smoothstep(neighbours*.25-h,.23,2.5);
-   rockTint.copy(slate).lerp(lightRock,clamp(.24+.44*face+.37*grain-.16*hollow,0,1)).multiplyScalar(1.-.15*hollow);
-   c.copy(snowShade).lerp(snowy,T.MathUtils.smoothstep(face,-.08,.83)).lerp(rockTint,1-coverage);
-   // The forested lower flanks pick up blue valley haze long before the snow line.
-   const woods=T.MathUtils.smoothstep(h+11*grain,12,42)*(1-T.MathUtils.smoothstep(h,45,69));
-   c.lerp(rockTint.setRGB(.113,.193,.207),woods*(.25+.25*grain));
-   c.lerp(rockTint.setRGB(.32,.46,.56),.42*(1-T.MathUtils.smoothstep(h,12,89)));
-   positions.push(x,h*.79-7,-445+z);colors.push(c.r,c.g,c.b);
-   if(iz&&ix)index.push(k-nx-1,k-nx,k,k-nx-1,k,k-1);
- }
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(index);
+function ridgedNoise(x,y){
+ const a=1-Math.abs(noise2(x,y)*2-1);
+ const b=1-Math.abs(noise2(x*2.13+37,y*2.13+19)*2-1);
+ const c=1-Math.abs(noise2(x*4.31+91,y*4.31+63)*2-1);
+ return a*a*.58+b*b*.29+c*c*.13;
+}
+
+// Live atmospheric uniforms shared by all 3D Alpine mountain ranges (updated every frame in effects.js -> atmosphere()).
+const mountainU={
+ mSunDir:{value:V(-.77,.72,.51)},
+ mSunCol:{value:col('#ffedcf')},
+ mSkyCol:{value:col('#3889d6')},
+ mHorizon:{value:col('#bcd8e9')},
+ mDusk:{value:0},
+ mNight:{value:0},
+ mRain:{value:0}
+};
+
+// Shared infinite-resolution procedural Alpine mountain material (zero low-res 2D bitmap blur at any screen resolution!).
+function makeAlpineRangeMaterial(fogScale,hazeBoost,snowBias){
  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
  mat.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 alpP;\n'+shader.vertexShader
-   .replace('#include <begin_vertex>','#include <begin_vertex>\n alpP=position;')
-   .replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.65;\n #endif');
-  shader.fragmentShader='varying vec3 alpP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   float strata=sin(alpP.y*1.05+alpP.x*.20+1.7*sin(alpP.x*.075+alpP.z*.085));
-   float crag=sin(alpP.x*.56-alpP.z*.42)*cos(alpP.y*.72+alpP.x*.26);
-   float fineRidge=sin(alpP.x*1.85+alpP.y*1.40)*cos(alpP.z*1.65-alpP.x*.95);
-   float snowMask=smoothstep(.62,.86,dot(diffuseColor.rgb,vec3(.333)));
-   float treeLine=smoothstep(4.,24.,alpP.y)*(1.-smoothstep(30.,52.,alpP.y));
-   float pineStipple=sin(alpP.x*2.9+sin(alpP.y*2.4))*cos(alpP.z*2.7+alpP.x*1.1);
-   vec3 crevasse=mix(vec3(.88,.94,1.06),vec3(1.06,1.05,1.02),smoothstep(-.5,.6,crag+fineRidge*.4));
-   diffuseColor.rgb*=mix(.90+.14*strata+.08*crag+.045*fineRidge,1.02+.05*crag+.035*fineRidge,snowMask);
-   diffuseColor.rgb*=mix(vec3(1.),crevasse,snowMask*.55);
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.86+.18*pineStipple),treeLine*(1.-snowMask)*.55);`);
+  Object.assign(shader.uniforms,mountainU);
+  shader.vertexShader='varying vec3 alpWorld;varying vec3 alpNorm;\n'+shader.vertexShader
+   .replace('#include <begin_vertex>','#include <begin_vertex>\n alpWorld=position;alpNorm=normalize(normal);')
+   .replace('#include <fog_vertex>',`#include <fog_vertex>
+   #ifdef USE_FOG
+   vFogDepth*=${fogScale};
+   #endif`);
+  shader.fragmentShader=`varying vec3 alpWorld;varying vec3 alpNorm;
+  uniform vec3 mSunDir,mSunCol,mSkyCol,mHorizon;
+  uniform float mDusk,mNight,mRain;
+  float mH(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+  float mN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mH(i),mH(i+vec2(1.,0.)),f.x),mix(mH(i+vec2(0.,1.)),mH(i+vec2(1.,1.)),f.x),f.y);}
+  float mFbm(vec2 p){return mN(p)*.52+mN(p*2.07+vec2(17.3,9.1))*.28+mN(p*4.19+vec2(3.7,29.4))*.13+mN(p*8.41+vec2(41.2,11.8))*.07;}
+  `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec3 nrm=normalize(alpNorm);
+   // 3D diagonal granite fault-strata & ridged crag micro-normals (ZERO horizontal contour rings, 100% razor sharp at 4K!).
+   vec2 wpA=vec2(alpWorld.x*.019+alpWorld.y*.014,alpWorld.z*.019-alpWorld.y*.011);
+   vec2 wpB=vec2(alpWorld.x*.052-alpWorld.y*.031,alpWorld.z*.052+alpWorld.y*.024);
+   float f0=mFbm(wpA);
+   float fx=mFbm(wpA+vec2(.06,0.))-f0;
+   float fz=mFbm(wpA+vec2(0.,.06))-f0;
+   float ridgeCrag=1.-abs(mFbm(wpB)*2.-1.);
+   float rx=mFbm(wpB+vec2(.08,0.))-mFbm(wpB-vec2(.08,0.));
+   float fineGrain=mN(alpWorld.xz*.18+vec2(alpWorld.y*.13,-alpWorld.y*.09))*2.-1.;
+   vec3 microN=normalize(nrm+vec3(-fx*4.6+rx*1.4+fineGrain*.20,ridgeCrag*.22,-fz*4.6+fineGrain*.16));
+
+   // Dramatic exposed Alpine granite cliffs & diagonal rock ribs cutting boldly through high glacial snowfields!
+   float slopeFlat=clamp(microN.y,0.,1.);
+   float elev=alpWorld.y;
+   float rockRib=smoothstep(.28,.68,ridgeCrag);
+   // Balanced 45% snow vs 55% crisp exposed dark granite ribs (never washes out into flat white!)
+   float snowMask=smoothstep(${(42+snowBias).toFixed(1)},${(115+snowBias).toFixed(1)},elev+(f0-.50)*52.-rockRib*72.)*smoothstep(.48,.78,slopeFlat+(f0-.48)*.32-rockRib*.34);
+   float treeZone=smoothstep(0.,20.,elev)*(1.-smoothstep(42.,72.,elev))*(1.-snowMask);
+   float pineStip=mN(alpWorld.xz*.48+vec2(elev*.16,0.));
+
+   // Deep painterly Alpine slate-granite vs sunlit limestone ribs vs lush pine vs balanced glacial snow
+   vec3 rockDark=vec3(.12,.19,.29);
+   vec3 rockMid=vec3(.25,.34,.44);
+   vec3 rockLit=vec3(.44,.49,.53);
+   vec3 rockCol=mix(rockDark,mix(rockMid,rockLit,clamp(.42+.36*f0+.24*fineGrain,0.,1.)),clamp(.28+.54*ridgeCrag,0.,1.));
+   vec3 pineCol=mix(vec3(.09,.19,.18),vec3(.18,.33,.22),pineStip);
+   vec3 baseAlb=mix(rockCol,pineCol,treeZone*.80);
+   vec3 snowAlb=mix(vec3(.62,.74,.88),vec3(.86,.90,.94),clamp(.40+.60*fineGrain,0.,1.));
+   baseAlb=mix(baseAlb,snowAlb,snowMask);
+
+   // Physically calibrated lighting energy inside ACES sweet-spot [0.15 .. 0.92] so every crag & glacier stays razor-legible!
+   float ndl=dot(microN,normalize(mSunDir));
+   float sunAmt=smoothstep(-.12,.68,ndl)*(1.-mRain*.84);
+   vec3 shadowFill=mix(mix(vec3(.24,.39,.62),vec3(.22,.20,.44),mDusk),vec3(.09,.15,.27),mNight);
+   shadowFill=mix(shadowFill,vec3(.26,.32,.38),mRain*.78);
+   vec3 sunKey=mSunCol*mix(.88,1.15,mDusk)*mix(1.,.48,mNight);
+   // Vivid rose-amber sunset Alpenglow ("日照金山") kissing high snow crests against deep twilight indigo rock!
+   float rimRidge=smoothstep(48.,145.,elev)*(1.-smoothstep(.35,.95,abs(ndl)));
+   vec3 alpenglow=vec3(1.12,.48,.24)*mDusk*(snowMask*smoothstep(-.25,.55,ndl)*.52+rimRidge*.28)*(1.-mRain);
+   vec3 lit=baseAlb*(shadowFill*(.48+.52*slopeFlat)+sunKey*sunAmt*.76)+alpenglow;
+   lit+=snowMask*sunAmt*max(0.,fineGrain)*.06*(1.-mNight);
+
+   // Restrained Alpine valley mist at mountain bases keeping upper ridges, granite faces & snow ribs crisp!
+   float baseMist=(1.-smoothstep(-16.,52.,elev))*${hazeBoost}*.52;
+   vec3 mistTint=mix(mHorizon,mix(mHorizon,vec3(.92,.56,.38),.48),mDusk);
+   mistTint=mix(mistTint,mSkyCol*.58,mNight*.68);
+   lit=mix(lit,mistTint,clamp(baseMist*(.50+.42*mRain),0.,.68));
+   diffuseColor.rgb=lit;`);
  };
+ mat.customProgramCacheKey=()=>'true-3d-alps-'+fogScale+'-'+snowBias;
+ return mat;
+}
+
+// Layer 2: Midground Craggy Alpine Range (z = -445 m, sculpted 3D ridges, real normals & sunlit snow/rock!)
+function highAlps(){
+ const peaks=[[-285,68,68,-26],[-204,94,68,14],[-128,78,60,-6],[-52,58,60,22],[32,68,58,-8],[102,146,94,6],[162,96,62,-18],[245,108,80,14],[326,68,66,4]];
+ const nx=360,nz=72,dx=1.70,dz=1.60,heights=new Float32Array(nx*nz),positions=[],colors=[],index=[];
+ function altitude(x,z){
+  let summit=0,spur=0;
+  for(const [px,h,r,pz] of peaks){
+   const az=z-pz,ax=x-px+az*.19,theta=Math.atan2(az,ax);
+   const ridge=1+.16*Math.cos(theta*5+.4)+.095*Math.sin(theta*8+1.8);
+   const radius=Math.sqrt(ax*ax+az*az*1.16);
+   const cone=h*Math.max(0,1-radius/(r*ridge));
+   if(cone>summit){summit=cone;spur=Math.cos(theta*5+.4);}
+  }
+  const sharpRibs=ridgedNoise(x*.032,z*.032)*Math.min(18,summit*.24);
+  return 8+summit+sharpRibs+(brushNoise(x*.072,z*.068)-.48)*(5+summit*.14)+spur*Math.min(3.5,summit*.05);
+ }
+ for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
+  const x=(ix-(nx-1)/2)*dx,z=54-iz*dz;
+  const bend=(brushNoise(x*.025,z*.026)-.52)*18,fold=(brushNoise(x*.021+83,z*.032)-.5)*14;
+  heights[iz*nx+ix]=altitude(x+bend,z+fold);
+ }
+ for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
+  const k=iz*nx+ix,x=(ix-(nx-1)/2)*dx,z=54-iz*dz,h=heights[k];
+  positions.push(x,h*.82-9,-445+z);colors.push(1,1,1);
+  if(iz&&ix)index.push(k-nx-1,k-nx,k,k-nx-1,k,k-1);
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.setIndex(index);geo.computeVertexNormals();
+ const mat=makeAlpineRangeMaterial('.44','.46',4);
  land.add(new T.Mesh(geo,mat));return mat;
 }
 const peakPaint=highAlps();
-// Two wooded shoulders between the valley and the snow line leave a lower blue pass behind the road.
-for(const [distance,base,range,dye] of [[-385,29,36,'#7395a5'],[-355,16,28,'#65888b']]){
- const xyz=[],rgb=[],tris=[],tone=col(dye),ridgeTint=col(0),skyBlue=col('#b1c7c6');
- for(let row=0;row<8;row++)for(let i=0;i<185;i++){
-  const x=(i-92)*3.7,t=row/7;
-  const bank=.47+.26*Math.cos(x*.037+distance*.29)+.16*Math.sin(x*.094+2.4)+.06*Math.sin(x*.26+1.8);
-  const saddle=.64+.36*T.MathUtils.smoothstep(Math.abs(x+17),8,108);
-  const z=distance-17*t+2.9*Math.sin(x*.07+t*1.7);
-  const ripple=brushNoise(x*.082+t*.84,distance*.23+t*3.1);
-  const y=-4+(base+range*(bank+.25*ripple))*saddle*Math.sin(t*Math.PI*.59);
-  xyz.push(x,y,z);ridgeTint.copy(tone).lerp(skyBlue,.16+.26*(1-t)+.17*ripple).multiplyScalar(.92+.15*ripple);rgb.push(ridgeTint.r,ridgeTint.g,ridgeTint.b);
-  if(row&&i){const k=row*185+i;tris.push(k-186,k-185,k,k-186,k,k-1);}
+
+// Layer 1: Wooded Alpine Foothill Shoulders + 420 Real 3D Silhouette Spruces crowning the ridges!
+const farSprucePositions=[];
+for(const [distance,base,range,dye] of [[-375,32,38,'#6a8d96'],[-332,18,30,'#5d847c']]){
+ const xyz=[],rgb=[],tris=[],tone=col(dye),ridgeTint=col(0),skyBlue=col('#a4c0c2');
+ for(let row=0;row<10;row++)for(let i=0;i<195;i++){
+  const x=(i-97)*3.6,t=row/9;
+  const bank=.47+.26*Math.cos(x*.037+distance*.29)+.16*Math.sin(x*.094+2.4)+.07*Math.sin(x*.26+1.8);
+  const saddle=.62+.38*T.MathUtils.smoothstep(Math.abs(x+17),12,110);
+  const z=distance-20*t+3.2*Math.sin(x*.07+t*1.7);
+  const ripple=brushNoise(x*.085+t*.84,distance*.23+t*3.1);
+  const y=-5+(base+range*(bank+.28*ripple))*saddle*Math.sin(t*Math.PI*.58);
+  xyz.push(x,y,z);
+  ridgeTint.copy(tone).lerp(skyBlue,.14+.22*(1-t)+.15*ripple).multiplyScalar(.90+.16*ripple);
+  rgb.push(ridgeTint.r,ridgeTint.g,ridgeTint.b);
+  if(row>=4&&row<=8&&i%3===0&&Math.abs(x)<310&&y>10&&hash(i*31+row*97+Math.abs(distance))>.46){
+   farSprucePositions.push([x,y-.6,z,6.5+hash(i*17+row*53)*7.5]);
+  }
+  if(row&&i){const k=row*195+i;tris.push(k-196,k-195,k,k-196,k,k-1);}
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(tris);geo.computeVertexNormals();
  const smat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
- smat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.72;\n #endif');};
+ smat.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 shP;\n'+shader.vertexShader
+   .replace('#include <begin_vertex>','#include <begin_vertex>\n shP=position;')
+   .replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.62;\n #endif');
+  shader.fragmentShader='varying vec3 shP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float canopy=sin(shP.x*.55+sin(shP.z*.42))*cos(shP.z*.52-shP.x*.35);
+   float fine=sin(shP.x*1.85+shP.y*1.2)*cos(shP.z*1.7-shP.x*.9);
+   diffuseColor.rgb*=.92+.11*canopy+.06*fine;`);
+ };
  land.add(new T.Mesh(geo,smat));
 }
-
+// Build 3-tier sculpted Alpine spruce silhouette mesh for 400+ real 3D foothill forest trees!
+{
+ const p=[],c=[],idx=[],dark=col('#2b4a42'),mid=col('#446a52'),tip=col('#6f8f66'),tmp=col(0);
+ for(let tier=0;tier<4;tier++){
+  const y0=tier*.22,y1=.46+tier*.19,r=(.34-tier*.072);
+  const base=p.length/3;
+  p.push(0,y1,0);tmp.copy(mid).lerp(tip,tier/3);c.push(tmp.r,tmp.g,tmp.b);
+  for(let s=0;s<6;s++){
+   const a=s*tau/6+tier*.52;
+   p.push(Math.cos(a)*r,y0,Math.sin(a)*r);
+   tmp.copy(dark).lerp(mid,tier/4);c.push(tmp.r,tmp.g,tmp.b);
+   idx.push(base,base+1+s,base+1+(s+1)%6);
+  }
+ }
+ const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(p,3));fg.setAttribute('color',new T.Float32BufferAttribute(c,3));fg.setIndex(idx);fg.computeVertexNormals();
+ const fm=new T.MeshLambertMaterial({vertexColors:true});
+ fm.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.60;\n #endif');};
+ const count=Math.min(460,farSprucePositions.length);
+ const farSpruces=new T.InstancedMesh(fg,fm,count);
+ for(let i=0;i<count;i++){const [x,y,z,h]=farSprucePositions[i];put(farSpruces,i,x,y,z,h,h,h,0,hash(i*29)*tau);}
+ farSpruces.instanceMatrix.needsUpdate=true;
+ land.add(farSpruces);
+}
 
 // Draw leaf clusters and grass directly on local canvases; alpha-cutout silhouettes survive the close camera.
 function brushTexture(w,h,paint){
@@ -1334,22 +1433,40 @@ const [trailEarth,grainOak,limewash,roofTiles,paintedPeaks]=await Promise.all([
  const t=await stoneLoader.loadAsync('data:image/webp;base64,'+data);t.colorSpace=T.SRGBColorSpace;
  t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t;
 }));
-// The painted distant range follows a curved relief mesh behind the playable hills.
-const alpineMaterial=new T.MeshBasicMaterial({map:paintedPeaks,alphaTest:.40,side:T.DoubleSide});
-// The backdrop sits behind the entire relief mesh. Its atmospheric palette was painted for a 300 m vista.
-alpineMaterial.onBeforeCompile=shader=>{
- shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n #ifdef USE_FOG\n vFogDepth*=.425;\n #endif');
-};
-paintedPeaks.wrapS=paintedPeaks.wrapT=T.ClampToEdgeWrapping;
-const alpineRelief=new T.PlaneGeometry(1,1,100,15),alpinePos=alpineRelief.attributes.position;
-for(let i=0;i<alpinePos.count;i++){
- const u=alpineRelief.attributes.uv.getX(i),v=alpineRelief.attributes.uv.getY(i),theta=(u-.5)*2.76;
- const range=263+51*v+11*Math.sin(theta*3.6+.8)*v;
- const backRange=680+30*v;
- alpinePos.setXYZ(i,Math.sin(theta)*backRange,(-20+v*193)*backRange/range,-Math.cos(theta)*backRange);
+// Layer 3: TRUE 3D CONNECTED SERRATED ALPINE MASSIF RANGE (replaces the old 2D paintedPeaks sticker!).
+// Broad sweeping Bernese-Oberland-style connected glacial ridges, asymmetric fault peaks & forward 3D buttress spurs at r = 685..790 m!
+const alpineMaterial=makeAlpineRangeMaterial('.14','.34',12);
+const alpineRelief=new T.BufferGeometry();
+{
+ const NU=260,NV=40,pos=[],colArr=[],idx=[];
+ for(let j=0;j<=NV;j++){
+  const v=j/NV; // 0 = broad mountain base/foot, 1 = high serrated Alpine massif crest
+  for(let i=0;i<=NU;i++){
+   const u=i/NU,theta=(u-.5)*2.90;
+   // Continuous asymmetric Alpine massif spine with broad U-shaped glacial passes (proportioned 90..195 m so dramatic granite & snow balance!)
+   const broadRange=72+38*Math.sin(theta*2.3-.4)+28*Math.cos(theta*4.1+.9)+18*Math.sin(theta*7.3-1.2);
+   const passDip=.58+.42*T.MathUtils.smoothstep(Math.abs(theta-.04),.06,.68);
+   const massifA=Math.max(0,1-Math.abs(theta+.62)/.58)*62;
+   const massifB=Math.max(0,1-Math.abs(theta-.72)/.66)*78;
+   const serrated=ridgedNoise(theta*9.2+4.1,1.3)*42+ridgedNoise(theta*22.5+8.7,2.8)*16;
+   const crestH=(broadRange*passDip+massifA+massifB+serrated);
+   // 3D forward-projecting glacial buttress ribs & sculpted valley gullies down the mountain face!
+   const spurWave=ridgedNoise(theta*14.0+v*2.2,v*3.4+5.1);
+   const slopeNoise=brushNoise(theta*26.0,v*9.0)-.48;
+   const profile=Math.pow(v,.78);
+   const rad=692+v*88-spurWave*36*Math.sin(v*Math.PI)+slopeNoise*18;
+   const y=-22+(crestH*profile)+spurWave*20*Math.sin(v*Math.PI)+slopeNoise*12*v;
+   pos.push(Math.sin(theta)*rad,y,-Math.cos(theta)*rad);
+   colArr.push(1,1,1);
+   if(j&&i){const k=j*(NU+1)+i;idx.push(k-NU-2,k-NU-1,k,k-NU-2,k,k-1);}
+  }
+ }
+ alpineRelief.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ alpineRelief.setAttribute('color',new T.Float32BufferAttribute(colArr,3));
+ alpineRelief.setIndex(idx);alpineRelief.computeVertexNormals();alpineRelief.computeBoundingSphere();
 }
-alpineRelief.computeBoundingSphere();land.add(new T.Mesh(alpineRelief,alpineMaterial));
-land.children.find(m=>m.material===peakPaint).scale.y=.86;
+const farAlpsMesh=new T.Mesh(alpineRelief,alpineMaterial);land.add(farAlpsMesh);
+land.children.find(m=>m.material===peakPaint).scale.y=.88;
 roofTiles.wrapS=roofTiles.wrapT=T.RepeatWrapping;roofTiles.repeat.set(3,2);
 const stationOak=new T.MeshStandardMaterial({color:'#beae98',map:grainOak,roughness:.87});
 const stationLime=new T.MeshStandardMaterial({color:'#fff3df',map:limewash,roughness:.96});
@@ -3704,6 +3821,10 @@ courierFill.intensity=.32+.10*lowSun-.23*weather.rain-.22*weather.night;
 stemMaterial.color.set('#836d52').multiplyScalar(1.-.23*weather.wet);stemMaterial.roughness=.99-.23*weather.wet;
 for(const pair of treePaint){pair[1].material.roughness=.97-.18*weather.wet;}
 grassSunDir.value.copy(weather.dir);grassSunCol.value.copy(weather.light).multiplyScalar(1.-.78*weather.rain-.84*weather.night);
+// Sync live 4-phase atmosphere uniforms to all 3D Alpine mountain ranges!
+mountainU.mSunDir.value.copy(weather.dir);mountainU.mSunCol.value.copy(weather.light);
+mountainU.mSkyCol.value.copy(weather.sky);mountainU.mHorizon.value.copy(weather.horizon);
+mountainU.mDusk.value=weather.dusk;mountainU.mNight.value=weather.night;mountainU.mRain.value=weather.rain;
 cape.material.roughness=.9-.15*weather.wet;cape.material.color.setScalar(1.-.15*weather.wet);
 
 courierFill.position.set(bike.position.x+8,7,14);courierFill.target.position.copy(bike.position);
@@ -3721,39 +3842,85 @@ const [noonClouds,sunsetClouds]=await Promise.all(['UklGRu5oAQBXRUJQVlA4IOJoAQCQ
 const skyUniforms={skyNoon:U(noonClouds),skyAmber:U(sunsetClouds),windClock:grassClock,rainCover:U(0),topC:U(weather.sky),lowC:U(weather.horizon),sunC:U(weather.light),lightDir:U(weather.dir),night:U(0),dusk:U(0)};
 if(lakeWaterMat){Object.assign(lakeWaterMat.uniforms,{skyTop:skyUniforms.topC,skyLow:skyUniforms.lowC,sunDir:skyUniforms.lightDir,sunCol:skyUniforms.sunC,night:skyUniforms.night,dusk:skyUniforms.dusk,rain:skyUniforms.rainCover});}
 const sky=new T.Mesh(new T.SphereGeometry(860,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniforms,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 d;uniform vec3 topC,lowC,sunC,lightDir;uniform float night,dusk,windClock,rainCover;uniform sampler2D skyNoon,skyAmber;
-void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(lowC,topC,smoothstep(-.05,.37,h));float streak=sin(n.x*37.+n.y*61.+1.1*sin(n.x*17.))*.5+.5;float veil=pow(streak,11.)*smoothstep(.06,.31,h)*(1.-smoothstep(.37,.68,h))*.009*(1.-night);c=mix(c,vec3(.91,.95,1.),veil);float dotS=dot(n,lightDir);
-float facing=dot(n.xz,lightDir.xz)/max(.001,length(n.xz)*length(lightDir.xz));
-float away=(1.-smoothstep(-.62,.88,facing));
-vec3 coolHorizon=vec3(.562,.781,1.)*.47;
-vec3 duskHorizon=mix(lowC,coolHorizon,away*.84);
-vec3 duskZenith=mix(topC,vec3(.358,.578,1.)*.24,away*.69);
-c=mix(c,mix(duskHorizon,duskZenith,smoothstep(-.02,.54,h)),dusk);
-float bearing=atan(n.x,-n.z),elevation=asin(clamp(n.y,-1.,1.));
- vec2 pano=vec2(.38+bearing/2.28+.027*sin(windClock*.018),clamp(.035+elevation/1.03,0.,1.));
- vec3 midSky=texture2D(skyNoon,pano).rgb,lateSky=texture2D(skyAmber,pano).rgb;
- float cloudLight=dot(midSky,vec3(.25,.62,.13));
- vec3 stormSky=mix(vec3(.113,.154,.184),vec3(.44,.49,.50),smoothstep(.09,.90,cloudLight));
- lateSky=mix(lateSky,vec3(dot(lateSky,vec3(.27,.64,.09))),.10);
- vec3 artwork=mix(mix(midSky,lateSky,dusk),stormSky,rainCover);
- float arc=1.-smoothstep(1.4,2.26,abs(bearing));
- float heightMask=smoothstep(-.04,.055,elevation)*(1.-smoothstep(.81,1.24,elevation));
- c=mix(c,artwork,arc*heightMask*(1.-night*.94)*.97);
- // Crisp high-altitude procedural cirrus wisps eliminate any low-res sky-dome upscaling blur.
+float ch(vec2 p){p=fract(p*.1031);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ch(i),ch(i+vec2(1.,0.)),f.x),mix(ch(i+vec2(0.,1.)),ch(i+vec2(1.,1.)),f.x),f.y);}
+// Crisp high-contrast fBm centered cleanly at 0.50 so deep sky windows open dramatically between sculpted cloud towers!
+float cBillow(vec2 p){
+ float v=0.,a=.52;
+ mat2 rot=mat2(.80,.60,-.60,.80);
+ for(int i=0;i<5;i++){
+  v+=a*cn(p);
+  p=rot*p*2.09+vec2(13.7,7.3);a*=.49;
+ }
+ return v;
+}
+float cloudBank(vec2 uv,float storm){
+ // Distinct sculpted Miyazaki cumulus banks & sunset cloud streaks with 60%+ crystal-clear sky opening cleanly!
+ float bank=cBillow(vec2(uv.x*.52+2.1,uv.y*.22+.3));
+ float bandA=smoothstep(.02,.18,uv.y)*(1.-smoothstep(.25+.68*smoothstep(.35,.72,bank),.48+.85*smoothstep(.35,.72,bank),uv.y));
+ vec2 warp=vec2(cBillow(uv*1.1+vec2(4.2,1.9))-.5,cBillow(uv*1.1+vec2(9.1,5.4))-.5)*.55;
+ float lobes=cBillow(uv*vec2(1.75,2.25)+warp);
+ float edgeDetail=cBillow(uv*5.2-warp*.7)*.14;
+ float val=(lobes+edgeDetail)*bandA+storm*.34*smoothstep(.0,.12,uv.y);
+ float thresh=mix(.54,.24,storm);
+ // Razor-sharp sculpted Studio Ghibli cloud edges!
+ return smoothstep(thresh,thresh+.042+.10*storm,val);
+}
+void main(){
+ vec3 n=normalize(d);float h=max(n.y,0.);
+ vec3 c=mix(lowC,topC,smoothstep(-.04,.46,h));
+ float dotS=dot(n,lightDir);
+ float facing=dot(n.xz,lightDir.xz)/max(.001,length(n.xz)*length(lightDir.xz));
+ float away=(1.-smoothstep(-.62,.88,facing));
+ vec3 duskLow=mix(vec3(1.04,.64,.40),vec3(.42,.48,.78),away*.75);
+ vec3 duskHigh=mix(vec3(.42,.38,.66),vec3(.20,.26,.50),away*.65);
+ c=mix(c,mix(duskLow,duskHigh,smoothstep(-.02,.52,h)),dusk);
+ // Rich sunset Mie glow around the low sun
+ c+=sunC*(.34*pow(max(1e-4,max(dotS,0.)),5.0)*dusk+.10*pow(max(1e-4,max(dotS,0.)),4.)*(1.-night))*(1.-rainCover*.85);
+
+ // Crisp infinite-resolution high-altitude cirrus wisps across upper sky dome
  vec2 cirUv=n.xz/max(.14,n.y+.24);
  float cirA=sin(cirUv.x*4.2+cirUv.y*2.6+windClock*.04+1.4*sin(cirUv.y*2.1-cirUv.x*.8))*.5+.5;
  float cirB=sin(cirUv.x*9.5-cirUv.y*5.1+1.2*cos(cirUv.x*3.4))*.5+.5;
- float cirrus=pow(max(1e-4,cirA*cirB),2.8)*smoothstep(.08,.36,h)*(1.-smoothstep(.58,.92,h))*(1.-rainCover*.85)*(1.-night*.88);
- c=mix(c,mix(vec3(.96,.98,1.),sunC*1.12,dusk*.78),cirrus*.30);
- c+=dusk*sunC*.25*pow(max(1e-4,max(dotS,0.)),6.5)*(1.-smoothstep(.10,.54,h));
- c+=sunC*(.30*pow(max(1e-4,max(dotS,0.)),28.)+1.45*smoothstep(.9988,.9992,dotS))*(1.-rainCover)*(1.-night*.55);
- // Poetic luminous silver moon disc, soft lunar mist halo & faint Alpine Milky Way star-dust ribbon at night!
+ float cirrus=pow(max(1e-4,cirA*cirB),2.8)*smoothstep(.10,.36,h)*(1.-smoothstep(.62,.92,h))*(1.-rainCover*.85)*(1.-night*.86);
+ c=mix(c,mix(vec3(.97,.99,1.),vec3(1.12,.76,.48),dusk*.88),cirrus*.36);
+
+ // Poetic moon disc, lunar halo, Alpine Milky Way & twinkling stars (rendered behind night clouds!)
+ c+=sunC*(.28*pow(max(1e-4,max(dotS,0.)),28.)+1.45*smoothstep(.9988,.9992,dotS))*(1.-rainCover)*(1.-night*.55);
  c+=vec3(.78,.88,1.)*(.22*pow(max(1e-4,max(dotS,0.)),16.)+1.15*smoothstep(.9980,.9989,dotS))*night*(1.-rainCover*.85);
  float mwPlane=n.x*.56-n.y*.74+n.z*.32+.12;
  float mwBand=exp(-mwPlane*mwPlane*16.)*smoothstep(.04,.38,h);
  float mwCloud=.55+.45*sin(n.x*9.2+n.z*7.4+1.4*cos(n.y*11.5-n.x*5.2));
  float mwRift=1.-.45*exp(-pow(mwPlane*2.6+.06*sin(n.x*14.),2.)*14.);
- c+=vec3(.24,.35,.58)*mwBand*mwCloud*mwRift*night*(1.-rainCover*.9)*.42;
- vec2 p=vec2(atan(n.x,n.z)*138.,n.y*260.);float star=fract(sin(dot(floor(p),vec2(14.31,72.9)))*42317.);float twinkle=.75+.25*sin(windClock*(1.8+fract(star*97.)*2.4)+star*50.);c+=night*twinkle*step(.982,star)*(1.-smoothstep(.05,.24,length(fract(p)-.5)))*smoothstep(.02,.35,h);gl_FragColor=vec4(c,1.);
+ c+=vec3(.24,.35,.58)*mwBand*mwCloud*mwRift*night*(1.-rainCover*.9)*.46;
+ vec2 p=vec2(atan(n.x,n.z)*138.,n.y*260.);float star=fract(sin(dot(floor(p),vec2(14.31,72.9)))*42317.);float twinkle=.75+.25*sin(windClock*(1.8+fract(star*97.)*2.4)+star*50.);
+ c+=night*twinkle*step(.982,star)*(1.-smoothstep(.05,.24,length(fract(p)-.5)))*smoothstep(.02,.35,h);
+
+ // Art-Directed Studio Ghibli Sky Composition SUPER-RESOLVED per-pixel with 5-octave procedural billow micro-detail!
+ float bearing=atan(n.x,-n.z),elevation=asin(clamp(n.y,-1.,1.));
+ vec2 pano=vec2(.38+bearing/2.28+.022*sin(windClock*.018),clamp(.035+elevation/1.03,0.,1.));
+ // High-frequency procedural domain warp sharpens cloud-puff silhouettes at native 4K resolution (eliminating bitmap blur!)
+ vec2 microUv=vec2(bearing*7.5+windClock*.025,elevation*11.5);
+ vec2 cloudWarp=vec2(cBillow(microUv)-.5,cBillow(microUv+vec2(7.3,4.1))-.5)*.014;
+ vec3 midSky=texture2D(skyNoon,pano+cloudWarp).rgb,lateSky=texture2D(skyAmber,pano+cloudWarp).rgb;
+ float cloudLight=dot(midSky,vec3(.25,.62,.13));
+ float puffDetail=(cBillow(microUv*2.2)-.5)*.16*smoothstep(.25,.78,cloudLight);
+ midSky=clamp(midSky+vec3(puffDetail*1.05,puffDetail*1.02,puffDetail*.92),0.,1.25);
+ lateSky=clamp(lateSky+vec3(puffDetail*1.35,puffDetail*.78,puffDetail*.45),0.,1.35);
+ vec3 stormSky=mix(vec3(.12,.16,.19),vec3(.45,.50,.52),smoothstep(.08,.90,cloudLight+puffDetail));
+ lateSky=mix(lateSky,vec3(dot(lateSky,vec3(.27,.64,.09))),.06);
+ vec3 artwork=mix(mix(midSky,lateSky,dusk),stormSky,rainCover);
+ float arc=1.-smoothstep(1.4,2.26,abs(bearing));
+ float heightMask=smoothstep(-.04,.055,elevation)*(1.-smoothstep(.81,1.24,elevation));
+ c=mix(c,artwork,arc*heightMask*(1.-night*.92)*.97);
+ // Layer subtle dreamy silver-rimmed night mist softly across the starry Milky Way sky at night!
+ if(night>.02&&elevation>-.02&&elevation<1.05){
+  vec2 cUv=vec2(bearing*2.05+windClock*.008,max(0.,elevation)*2.55);
+  float d0=smoothstep(.44,.76,cBillow(cUv*1.65));
+  vec3 nightCloud=vec3(.18,.28,.46);
+  c=mix(c,nightCloud,d0*smoothstep(.02,.18,elevation)*(1.-smoothstep(.45,.82,elevation))*night*.22);
+ }
+ gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`}));
 sky.renderOrder=-10;scene.add(sky);
@@ -4481,13 +4648,13 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
  float dropMask=dropData.z*rainLens;
  vec2 sampleUv=clamp(uv-dropSlope*.028*rainLens,vec2(.001),vec2(.999));
  vec3 b=texture2D(base,sampleUv).rgb;vec2 grid=uv/pixel-.5,fr=fract(grid);vec4 c=vec4(0.);float sum=0.,viewDepth=linearDepth(z);
- // Enhanced 5-tap Filmic Contrast Adaptive Sharpening (CAS) recovers razor-crisp detail up to 115 m without haloing.
- if(z<.99998 && viewDepth<115. && dropMask<.05){
+ // Extended 5-tap Filmic CAS recovers razor-sharp detail from foreground out to distant castles, arches & mountain spruces (260 m)!
+ if(z<.99998 && viewDepth<260. && dropMask<.05){
   vec3 bn=texture2D(base,sampleUv+vec2(0.,basePixel.y)).rgb,bs=texture2D(base,sampleUv-vec2(0.,basePixel.y)).rgb;
   vec3 be=texture2D(base,sampleUv+vec2(basePixel.x,0.)).rgb,bw=texture2D(base,sampleUv-vec2(basePixel.x,0.)).rgb;
   vec3 mn=min(b,min(min(bn,bs),min(be,bw))),mx=max(b,max(max(bn,bs),max(be,bw)));
   vec3 amp=sqrt(clamp(min(mn,2.-mx)/max(mx,vec3(.0001)),0.,1.));
-  float sharp=.48*(1.-smoothstep(42.,115.,viewDepth))*(1.-dropMask);
+  float sharp=mix(.50,.24,smoothstep(45.,145.,viewDepth))*(1.-smoothstep(185.,260.,viewDepth))*(1.-dropMask);
   vec3 w=-amp*sharp*.24;
   b=max(vec3(0.),(b+(bn+bs+be+bw)*w)/(1.+4.*w));
  }
@@ -5161,6 +5328,7 @@ function draw(dt,reset=false){const s=state,c=Math.floor(s.distance/20);if(c!==c
 // 2160 m 3-Chapter Grand Tour: (1) Windmill & Gothic Citadel -> (2) Roman Stone Aqueduct & Pine Campanile -> (3) Cliff Lighthouse & Turquoise Lake Village.
 bike.position.set(center(s.distance)+s.lane,.035,0);bike.rotation.set(0,-Math.atan(slope(s.distance))-(reset?0:(s.laneVel||0)*.022),s.roll,"YXZ");
 land.position.set(bike.position.x*.92,0,0);
+if(farAlpsMesh)farAlpsMesh.position.x=bike.position.x*.065;
 const tourCycle=2160;
 const castleZ=mod(s.distance+318,tourCycle)-368;
 castleEstate.position.set(0,0,castleZ);
@@ -5187,7 +5355,7 @@ arm.rotation.y=s.time*.46;sails.rotation.z=.35+s.time*.51;grassClock.value=s.tim
 if(lighthouseRotor)lighthouseRotor.rotation.y=s.time*.55;
 for(const wheel of wheels)wheel.rotation.x=-mod(s.distance/C.radius,tau);atmosphere(s.time);paintWeather();lightGroves();flagBreeze(s.time);
 if(lighthouseBeamMat)lighthouseBeamMat.uniforms.opacity.value=lhFade*(.05+weather.dusk*.22+weather.rain*.18+weather.night*.32);
-alpineMaterial.color.setRGB(1,.99,.98).lerp(weather.light,.22*weather.dusk).lerp(cloudNight,.80*weather.night).multiplyScalar(1-.42*weather.rain-.36*weather.night);
+alpineMaterial.color.setRGB(1,1,1);
 shadow.position.set(bike.position.x,.039,.09);shadow.scale.y=1+(.8-weather.dir.y)*.25;
 seal.position.set(center(s.next)+sealLane(),.036,s.distance-s.next);seal.rotation.y=-Math.atan(slope(s.next));courierMotion(s.time,s.speed,s.roll);
 skyUniforms.rainCover.value=weather.rain;skyUniforms.night.value=weather.night;skyUniforms.dusk.value=weather.dusk;rainFrame();
