@@ -281,7 +281,17 @@ const bluff=(()=>{
   cTmp.copy(cDark).lerp(cGrass,.42+.58*T.MathUtils.smoothstep(y,.05,.72)).lerp(cSun,mottle*.55*T.MathUtils.smoothstep(y,.25,.92)).lerp(cRock,rockMask*.72);
   colA.push(cTmp.r,cTmp.g,cTmp.b);
  }
- g.setAttribute('color',new T.Float32BufferAttribute(colA,3));g.computeVertexNormals();return g;
+ g.setAttribute('color',new T.Float32BufferAttribute(colA,3));g.computeVertexNormals();
+ // AAA Terrain Seam Blending: blend lower-apron vertex normals smoothly upward toward (0,1,0) so hills melt seamlessly into the meadow without a sharp dark shading crease!
+ const nm=g.attributes.normal;
+ for(let i=0;i<nm.count;i++){
+  const vy=p.getY(i),blend=1-T.MathUtils.smoothstep(vy,.05,.46);
+  if(blend>.001){
+   const nv=V(nm.getX(i),nm.getY(i),nm.getZ(i)).lerp(V(0,1,0),blend*.88).normalize();
+   nm.setXYZ(i,nv.x,nv.y,nv.z);
+  }
+ }
+ return g;
 })();
 const castleBluffMat=material('#7caa50').clone();castleBluffMat.vertexColors=true;castleBluffMat.roughness=.98;
 const rightBluffMat=material('#92b25b').clone();rightBluffMat.vertexColors=true;rightBluffMat.roughness=.98;
@@ -1575,38 +1585,43 @@ stemMaterial.onBeforeCompile=shader=>{
 stemMaterial.customProgramCacheKey=()=>'oak-bark-photogrammetry-v3';
 const treePaint=roadSpecies.map((meshes,species)=>{
  const leafMap=compoundLeaf(species);
- // Ghibli / Zelda TotK / Ghost of Tsushima master foliage shader:
- // Spherical dome normal transfer + cool/warm shadow ramp + dappled wind light + motorcycle wake + rain-wet Ch3 boreal sheen!
- const leaves=new T.MeshStandardMaterial({map:leafMap,roughness:.94,metalness:0,envMapIntensity:.22,vertexColors:true,alphaTest:.30,side:T.DoubleSide,alphaToCoverage:true});
+ // AAA Foliage Shader (Ghost of Tsushima SGGX Cuticle + Black Myth Wukong Thickness SSS + Elden Ring fwidth A2C Sharpening + Zelda Dome Normals!)
+ const leaves=new T.MeshStandardMaterial({map:leafMap,roughness:.92,metalness:0,envMapIntensity:.20,vertexColors:true,alphaTest:.30,side:T.DoubleSide,alphaToCoverage:true});
   leaves.onBeforeCompile=shader=>{
   shader.uniforms.breeze=grassClock;shader.uniforms.originStation=meadowOrigin;shader.uniforms.chapterMix=mountainU.mChapter;
   shader.uniforms.uWake=bikeWake;shader.uniforms.uWet=mountainU.mRain;
-  shader.vertexShader='uniform float breeze,originStation;uniform vec4 uWake;varying float canopyRim,crownLobe,crownTop,vTreeSeed;varying vec3 vCrownW;\n'+shader.vertexShader
+  shader.vertexShader='uniform float breeze,originStation;uniform vec4 uWake;varying float canopyRim,crownLobe,crownTop,vTreeSeed,vWindWave;varying vec3 vCrownW;\n'+shader.vertexShader
    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
    vec3 domeN=normalize(position-vec3(0.,2.55,0.)+vec3(0.,1.48,0.));
-   objectNormal=normalize(mix(objectNormal,domeN,.80));`)
+   objectNormal=normalize(mix(objectNormal,domeN,.78));`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
    float st=originStation-instanceMatrix[3].z;
    vTreeSeed=fract(sin(floor(st*.25)*127.1+floor(instanceMatrix[3].x*.5)*311.7)*43758.5453);
    float gust=sin(breeze*1.55+instanceMatrix[3].x*.22+st*.11)+.35*sin(breeze*2.8+st*.27);
+   vWindWave=.5+.5*sin(breeze*1.4-st*.085+instanceMatrix[3].x*.14);
    float flutter=sin(breeze*3.9+position.z*2.2+position.x*1.7+instanceMatrix[3].x);
    float wakeD=length(vec2(instanceMatrix[3].x,instanceMatrix[3].z+uWake.w)-uWake.xy);
    float wakeRustle=exp(-wakeD*wakeD*.018)*uWake.z*smoothstep(1.2,4.5,position.y);
-   transformed.x+=gust*position.y*position.y*.0064+(flutter*.026+sin(breeze*9.+position.y*2.)*.065*wakeRustle)*uv.y;
-   transformed.y+=cos(breeze*3.1+position.x*1.9-position.z*1.5)*.015*uv.y;
-   canopyRim=smoothstep(.48,2.68,length(position.xz)*.84+max(0.,position.y-2.1)*.72);
+   transformed.x+=gust*position.y*position.y*.0066+(flutter*.028+sin(breeze*9.+position.y*2.)*.068*wakeRustle)*uv.y;
+   transformed.y+=cos(breeze*3.1+position.x*1.9-position.z*1.5)*.016*uv.y;
+   canopyRim=smoothstep(.46,2.68,length(position.xz)*.84+max(0.,position.y-2.1)*.72);
    crownLobe=.5+.5*(sin(position.x*2.05+position.z*1.65)*cos(position.y*1.72-position.x*.92));
-   crownTop=smoothstep(1.75,4.85,position.y);
+   crownTop=smoothstep(1.72,4.85,position.y);
    vCrownW=(instanceMatrix*vec4(transformed,1.)).xyz;`);
-  shader.fragmentShader='uniform vec3 chapterMix;uniform float breeze,uWet;varying float canopyRim,crownLobe,crownTop,vTreeSeed;varying vec3 vCrownW;\n'+shader.fragmentShader
+  shader.fragmentShader='uniform vec3 chapterMix;uniform float breeze,uWet;varying float canopyRim,crownLobe,crownTop,vTreeSeed,vWindWave;varying vec3 vCrownW;\n'+shader.fragmentShader
+   .replace('#include <alphatest_fragment>',`
+    // Screen-space derivative alpha-to-coverage sharpening preserves razor-crisp leaf silhouettes across all mip levels!
+    diffuseColor.a=clamp((diffuseColor.a-.28)/max(fwidth(diffuseColor.a),.001)+.5,0.,1.);
+    #include <alphatest_fragment>`)
    .replace('#include <color_fragment>',`#include <color_fragment>
-    float cavity=clamp(canopyRim*(.74+.36*crownLobe),0.,1.);
+    float leafThin=smoothstep(.18,.82,dot(diffuseColor.rgb,vec3(.30,.59,.11)));
+    float cavity=clamp(canopyRim*(.72+.38*crownLobe),0.,1.);
     // Moving wind-dappled forest sunlight pattern across canopy clusters
     float dapple=.5+.5*sin(vCrownW.x*.85+breeze*.65)*cos(vCrownW.z*.80-breeze*.48+vCrownW.y*.45);
-    // Chapter 1 (Ghibli / BotW): cool forest-teal inner shadow -> luminous sunlit lime-gold outer puffs
-    vec3 coreTone=mix(vec3(.38,.56,.68),vec3(.64,.78,.76),crownTop);
-    vec3 outerTone=mix(vec3(1.04,1.06,.92),vec3(1.26,1.22,.90),crownTop*.62+crownLobe*.38);
-    diffuseColor.rgb*=mix(coreTone,outerTone,cavity)*(.94+.12*dapple*crownTop);
+    // Chapter 1 (Ghibli / BotW): deep cool forest-teal inner shadow -> luminous sunlit lime-gold outer puffs + wind shimmer
+    vec3 coreTone=mix(vec3(.34,.54,.66),vec3(.62,.76,.76),crownTop);
+    vec3 outerTone=mix(vec3(1.04,1.06,.92),vec3(1.28,1.24,.88),crownTop*.60+crownLobe*.40);
+    diffuseColor.rgb*=mix(coreTone,outerTone,cavity)*(.93+.12*dapple*crownTop+.07*vWindWave*canopyRim);
     // Chapter 2 (Ghost of Tsushima): deep burgundy-wine core shadow contrasting with blazing crimson/vermilion/ginkgo outer clusters!
     if(chapterMix.y>.005){
      float tLum=dot(diffuseColor.rgb,vec3(.299,.587,.114));
@@ -1624,22 +1639,28 @@ const treePaint=roadSpecies.map((meshes,species)=>{
      diffuseColor.rgb=mix(diffuseColor.rgb,subarctic,chapterMix.z*.92);
     }`)
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-    // Subtle rain-damp sheen on wet outer foliage without silver IBL washout!
-    roughnessFactor=mix(roughnessFactor,.74,clamp(uWet*.55+chapterMix.z*.45,0.,1.)*canopyRim);`)
+    // Calibrated leaf cuticle smoothness on sunlit crown crests + subtle rain dampness (zero white washout!)
+    roughnessFactor=mix(roughnessFactor,.78,crownTop*canopyRim*.42+clamp(uWet*.40,0.,1.)*canopyRim);`)
    .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);')
    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
     vec3 lDir=directionalLights[0].direction;
     vec3 vNrm=normalize(vViewPosition);
     float ndl=dot(normal,lDir);
-    // Soft Ghibli cel-warm wrap + backlit chlorophyll SSS + silhouette rim + Ch3 subtle damp sky-rim
-    float backlit=pow(max(1e-4,dot(vNrm,-normalize(lDir+normal*.26))),2.3);
+    // 1) Thickness-driven stained-glass chlorophyll backlit transmission (Black Myth / Tsushima SSS)
+    float thinM=smoothstep(.16,.84,dot(diffuseColor.rgb,vec3(.30,.59,.11)));
+    float backlit=pow(max(1e-4,dot(vNrm,-normalize(lDir+normal*.28))),2.2)*(.42+.58*thinM);
+    // 2) Soft cel-warm wrap + silhouette rim + dappled crown fleck
     float softWrap=smoothstep(-.38,.78,ndl);
     float fresRim=pow(max(1e-4,1.-abs(dot(normal,vNrm))),2.5)*canopyRim*max(0.,ndl+.38);
     float sunFleck=smoothstep(.42,.92,crownLobe)*crownTop*max(0.,ndl+.25);
-    vec3 treeSSS=mix(vec3(.58,.64,.16),vec3(.98,.34,.08),chapterMix.y);
+    // 3) Physically calibrated SGGX-inspired waxy leaf cuticle sparkle (tight exponent + colored tint, zero chalky glare!)
+    vec3 halfV=normalize(lDir+vNrm);
+    float cuticleSpec=min(.055,pow(max(1e-4,dot(normal,halfV)),28.)*.095*canopyRim*(.35+.65*crownTop)*(.72+.28*vWindWave))*(1.-uWet*.45);
+    vec3 treeSSS=mix(vec3(.62,.68,.16),vec3(1.02,.36,.08),chapterMix.y);
     treeSSS=mix(treeSSS,vec3(.20,.38,.30),chapterMix.z);
     reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(treeSSS*backlit*canopyRim+vec3(.18,.21,.09)*softWrap*canopyRim+vec3(.24,.26,.12)*fresRim+vec3(.18,.20,.08)*sunFleck);
+    reflectedLight.directSpecular+=diffuseColor.rgb*directionalLights[0].color*mix(vec3(1.15,1.25,.85),vec3(1.25,.85,.50),chapterMix.y)*cuticleSpec;
     if(chapterMix.z>.02){
      float skyRim=pow(max(1e-4,1.-abs(dot(normal,vNrm))),2.6)*canopyRim*(.40+.60*crownTop);
      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.36,.54,.52)*skyRim*chapterMix.z;
@@ -2017,6 +2038,16 @@ const chiralMat=new T.MeshBasicMaterial({color:'#ffbe42',transparent:true,opacit
 const ch3ChiralMotes=new T.InstancedMesh(chiralGeo,chiralMat,42);
 ch3ChiralMotes.frustumCulled=false;ch3ChiralMotes.visible=false;scene.add(ch3ChiralMotes);
 
+// Ch1 Windmill Valley: 44 Sunlit Drifting Cherry/Apple Blossom Petals fluttering lazily in the alpine breeze!
+const sakuraPetalTex=brushTexture(64,64,(g,w,h)=>{
+ g.clearRect(0,0,w,h);g.translate(w/2,h/2);g.fillStyle='#ffffff';
+ g.beginPath();g.moveTo(0,22);g.bezierCurveTo(-16,10,-18,-12,-6,-20);g.lineTo(0,-14);g.lineTo(6,-20);g.bezierCurveTo(18,-12,16,10,0,22);g.fill();
+});
+const ch1SakuraPetals=new T.InstancedMesh(new T.PlaneGeometry(.15,.15),new T.MeshLambertMaterial({map:sakuraPetalTex,alphaTest:.35,color:'#ffffff',emissive:'#582c36',emissiveIntensity:.35,side:T.DoubleSide}),44);
+ch1SakuraPetals.frustumCulled=false;ch1SakuraPetals.visible=false;scene.add(ch1SakuraPetals);
+const sakuraPal=[col('#ffd2e0'),col('#ffeaf0'),col('#ffffff'),col('#ffbed2')];
+for(let i=0;i<44;i++)ch1SakuraPetals.setColorAt(i,sakuraPal[i%sakuraPal.length]);
+
 // === BOTANICAL-GRADE 256x256 MULTI-SPECIES ALPINE WILDFLOWERS (world-station locked, Petal SSS + gentle wind wake!) ===
 const wfTex=brushTexture(256,256,(g,w,h)=>{
  g.clearRect(0,0,w,h);
@@ -2175,7 +2206,9 @@ shrubMat.onBeforeCompile=shader=>{
    transformed.x+=sDir.x*sPush;transformed.z+=sDir.y*sPush;`)
   .replace('#include <project_vertex>','#include <project_vertex>\n shAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
  shader.fragmentShader='uniform vec3 chapterMix;uniform float uWet;varying float shH,shSeed,shAhead;\n'+shader.fragmentShader
-  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+  .replace('#include <alphatest_fragment>',`
+   diffuseColor.a=clamp((diffuseColor.a-.28)/max(fwidth(diffuseColor.a),.001)+.5,0.,1.);
+   #include <alphatest_fragment>
    if(shAhead>164.){
     float sCov=1.-smoothstep(164.,216.,shAhead);
     float sIgn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -2245,89 +2278,119 @@ cypressMat.customProgramCacheKey=()=>'ch1-alpine-cypress-v2';
 const ch1CypressTrunks=new T.InstancedMesh(cypressTrunkGeo,stemMaterial,22);ch1CypressTrunks.frustumCulled=false;ch1CypressTrunks.castShadow=true;strip.add(ch1CypressTrunks);
 const ch1CypressCrowns=new T.InstancedMesh(cypressCrownGeo,cypressMat,22);ch1CypressCrowns.frustumCulled=false;ch1CypressCrowns.castShadow=ch1CypressCrowns.receiveShadow=true;strip.add(ch1CypressCrowns);
 
-// 2) Ch2 Cloud-Mist Pass: Bonsai-Tiered Spreading Japanese Maples (curved gnarled trunks + horizontal layered momiji cloud-pads!)
+// 2) Ch2 Cloud-Mist Pass: Bonsai-Tiered Spreading Japanese Maples (4-way flared roots + curved gnarled trunks + horizontal layered momiji cloud-pads!)
 const ch2MapleTrunkGeo=buildBranchingTrunkGeo([
- [[[0,-.18,0],[.22,.85,-.08],[-.12,1.88,.14],[.18,2.95,-.06],[.05,3.85,.08]],[.34,.24,.18,.11,.045],7],
+ [[[0,-.18,0],[.22,.85,-.08],[-.12,1.88,.14],[.18,2.95,-.06],[.05,3.85,.08]],[.38,.25,.18,.11,.045],7],
  [[[0.04,1.72,.10],[-.92,2.24,.46],[-1.95,2.52,.78]],[.14,.085,.032],5],
  [[[.02,2.15,.08],[.96,2.68,-.38],[1.98,2.96,-.76]],[.13,.080,.030],5],
  [[[.12,2.65,-.02],[-.35,3.28,-.82],[-.88,3.62,-1.52]],[.11,.068,.028],5],
- [[[.10,2.85,.04],[.56,3.48,.78],[1.02,3.84,1.38]],[.10,.062,.025],5]
+ [[[.10,2.85,.04],[.56,3.48,.78],[1.02,3.84,1.38]],[.10,.062,.025],5],
+ // 4 flared gnarled buttress roots gripping the autumn slope!
+ [[[0,.42,0],[.46,.14,.32],[.96,-.14,.64]],[.16,.11,.04],5],
+ [[[0,.38,0],[-.48,.12,.26],[-.92,-.14,.52]],[.15,.10,.04],5],
+ [[[0,.40,0],[.34,.12,-.44],[.74,-.14,-.82]],[.15,.10,.04],5],
+ [[[0,.36,0],[-.38,.10,-.40],[-.82,-.14,-.76]],[.14,.09,.04],5]
 ]);
 const ch2MapleCrownGeo=buildFluffyClusterGeo([
- // Wide horizontal tiered bonsai cloud-pads anchored to each spreading limb
  [-1.85,2.78,.72,1.32,.84],[-1.12,2.62,.42,1.10,.72],
  [1.88,3.22,-.72,1.34,.86],[1.15,3.06,-.38,1.12,.74],
  [-.82,3.82,-1.44,1.24,.78],[.96,4.04,1.32,1.22,.76],
  [.05,4.28,.08,1.38,.88],[.15,4.78,.04,1.02,.70]
 ],['#521016','#c8281c','#ff8c24'],4.6,.35);
-const ch2MapleMat=new T.MeshStandardMaterial({map:mapleLeafAtlas,vertexColors:true,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.92,metalness:0,envMapIntensity:.20});
+const ch2MapleMat=new T.MeshStandardMaterial({map:mapleLeafAtlas,vertexColors:true,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.84,metalness:0,envMapIntensity:.22});
 ch2MapleMat.onBeforeCompile=shader=>{
  shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
- shader.vertexShader='uniform float uTime,originStation;varying float mpH,mpSeed,mpAhead;\n'+shader.vertexShader
+ shader.vertexShader='uniform float uTime,originStation;varying float mpH,mpSeed,mpAhead,mpWave;\n'+shader.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
    mpH=clamp((position.y-2.0)/2.9,0.,1.);
    float st=originStation-instanceMatrix[3].z;
    mpSeed=fract(sin(floor(st*.3)*127.1+floor(instanceMatrix[3].x*.5)*311.7)*43758.5453);
+   mpWave=.5+.5*sin(uTime*1.5-st*.09+instanceMatrix[3].x*.15);
    transformed.x+=sin(uTime*1.65+st*.12+instanceMatrix[3].x*.25)*.14*mpH;
    transformed.y+=cos(uTime*2.8+position.x*1.8+position.z*1.5)*.024*mpH;`)
   .replace('#include <project_vertex>','#include <project_vertex>\n mpAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
- shader.fragmentShader='varying float mpH,mpSeed,mpAhead;\n'+shader.fragmentShader
-  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+ shader.fragmentShader='varying float mpH,mpSeed,mpAhead,mpWave;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`
+   diffuseColor.a=clamp((diffuseColor.a-.24)/max(fwidth(diffuseColor.a),.001)+.5,0.,1.);
+   #include <alphatest_fragment>
    if(mpAhead>164.){float cov=1.-smoothstep(164.,216.,mpAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
   .replace('#include <color_fragment>',`#include <color_fragment>
    float ml=dot(diffuseColor.rgb,vec3(.30,.59,.11));
-   vec3 mCore=vec3(.30,.05,.08);
+   vec3 mCore=vec3(.26,.04,.07);
    vec3 mOut=mpSeed<.42?vec3(.98,.16,.12):mpSeed<.76?vec3(1.04,.40,.10):vec3(1.08,.76,.14);
-   diffuseColor.rgb=mix(mCore,mOut,smoothstep(.08,.92,mpH))*clamp(ml*2.05,.38,1.42);`)
+   diffuseColor.rgb=mix(mCore,mOut,smoothstep(.08,.92,mpH))*clamp(ml*2.05,.38,1.42)*(.95+.08*mpWave);`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    #if NUM_DIR_LIGHTS > 0
    vec3 lD=directionalLights[0].direction,vN=normalize(vViewPosition);
    float bLit=pow(max(1e-4,dot(vN,-normalize(lD+normal*.25))),2.2);
    float rim=pow(max(1e-4,1.-abs(dot(normal,vN))),2.4)*mpH;
-   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(vec3(.96,.34,.08)*bLit*.78+vec3(.36,.18,.06)*rim);
+   vec3 hV=normalize(lD+vN);
+   float wax=min(.045,pow(max(1e-4,dot(normal,hV)),28.)*.085*mpH*(.6+.4*mpWave));
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(vec3(.98,.34,.08)*bLit*.82+vec3(.36,.18,.06)*rim);
+   reflectedLight.directSpecular+=diffuseColor.rgb*directionalLights[0].color*vec3(1.2,.82,.45)*wax;
    #endif`);
 };
-ch2MapleMat.customProgramCacheKey=()=>'ch2-bonsai-maple-v2';
+ch2MapleMat.customProgramCacheKey=()=>'ch2-bonsai-maple-v3';
 const ch2MapleTrunks=new T.InstancedMesh(ch2MapleTrunkGeo,stemMaterial,36);ch2MapleTrunks.frustumCulled=false;ch2MapleTrunks.castShadow=true;strip.add(ch2MapleTrunks);
 const ch2MapleCrowns=new T.InstancedMesh(ch2MapleCrownGeo,ch2MapleMat,36);ch2MapleCrowns.frustumCulled=false;ch2MapleCrowns.castShadow=ch2MapleCrowns.receiveShadow=true;strip.add(ch2MapleCrowns);
 
-// 3) Ch3 Bridges Bay: Towering Wind-Swept Nordic / Icelandic Conifer Spruces with 512x512 Alpha-Cutout Feathery Pine-Needle Boughs!
+// 3) Ch3 Bridges Bay: Towering Wind-Swept Nordic Spruces with 512x512 Feathery Pine Needles + Hanging Spruce Cones & Old-Man's-Beard Lichen!
 const spruceBoughTex=brushTexture(512,512,(g,w,h)=>{
  g.clearRect(0,0,w,h);
- // Dark woody central bough stem + lateral sub-twigs
  g.strokeStyle='#322820';g.lineWidth=10;g.lineCap='round';
  g.beginPath();g.moveTo(w*.5,h-12);g.quadraticCurveTo(w*.5,h*.5,w*.5,28);g.stroke();
  const branches=[[w*.5,h*.78,-145,-60],[w*.5,h*.78,145,-60],[w*.5,h*.58,-132,-72],[w*.5,h*.58,132,-72],[w*.5,h*.38,-96,-68],[w*.5,h*.38,96,-68],[w*.5,h*.22,-54,-46],[w*.5,h*.22,54,-46]];
  for(const [bx,by,dx,dy] of branches){
   g.strokeStyle='#3c3127';g.lineWidth=5.5;g.beginPath();g.moveTo(bx,by);g.lineTo(bx+dx,by+dy);g.stroke();
-  // Dense radiating botanical conifer needle sprays along each lateral branch
-  const steps=26;
+  const steps=28;
   for(let i=0;i<=steps;i++){
-   const t=i/steps,nx=bx+dx*t,ny=by+dy*t;
-   const bAng=Math.atan2(dy,dx);
+   const t=i/steps,nx=bx+dx*t,ny=by+dy*t,bAng=Math.atan2(dy,dx);
    for(const side of [-1,1]){
     const len=(28+16*Math.sin(t*Math.PI))*(1-t*.35)+hash(i*17+bx+side)*12;
     const na=bAng+side*(.58+.34*hash(i*31+by));
-    g.strokeStyle=t>.65?'#436d58':(i%2?'#1d3d33':'#2a5042');
+    g.strokeStyle=t>.72?'#527d64':t>.45?'#2c5444':(i%2?'#19372e':'#264c3e');
     g.lineWidth=3.4-t*1.1;
     g.beginPath();g.moveTo(nx,ny);g.lineTo(nx+Math.cos(na)*len,ny+Math.sin(na)*len);g.stroke();
    }
   }
+  // Delicate hanging misty silver-green Old-Man's-Beard Lichen (Usnea) wisps along lower spruce boughs!
+  if(by>h*.45){
+   for(let l=0;l<3;l++){
+    const lt=.35+l*.22,lx=bx+dx*lt,ly=by+dy*lt;
+    g.strokeStyle='rgba(148,176,158,.58)';g.lineWidth=1.8;
+    for(let s=-1;s<=1;s++){
+     g.beginPath();g.moveTo(lx+s*3,ly);g.quadraticCurveTo(lx+s*6,ly+16,lx+s*2,ly+26+l*4);g.stroke();
+    }
+   }
+  }
+  // Tiny sculpted hanging reddish-brown Nordic spruce pinecones tucked beneath mid-boughs!
+  if(by>h*.30&&by<h*.82){
+   const px=bx+dx*.56,py=by+dy*.56+10;
+   g.fillStyle='#5c3d28';g.beginPath();g.ellipse(px,py,5.5,11,.15*Math.sign(dx),0,tau);g.fill();
+   g.strokeStyle='#865d3f';g.lineWidth=1.1;
+   for(let sc=-6;sc<=6;sc+=4){g.beginPath();g.moveTo(px-4,py+sc);g.lineTo(px+4,py+sc+2);g.stroke();}
+  }
  }
- // Central spine dense needle tufts
- for(let i=0;i<56;i++){
-  const t=i/55,ny=h-22-t*(h-46),spread=(1-t*.65)*52;
+ for(let i=0;i<58;i++){
+  const t=i/57,ny=h-22-t*(h-46),spread=(1-t*.65)*52;
   for(const side of [-1,1]){
    const na=-Math.PI/2+side*(.52+.42*hash(i*23+side*7));
    const len=24+spread*(.45+.55*hash(i*13));
-   g.strokeStyle=t>.7?'#48735d':(i%3?'#1a382f':'#294f41');
+   g.strokeStyle=t>.74?'#548066':(i%3?'#1a382f':'#294f41');
    g.lineWidth=3.2;g.beginPath();g.moveTo(w*.5,ny);g.lineTo(w*.5+Math.cos(na)*len,ny+Math.sin(na)*len);g.stroke();
   }
  }
 });
 spruceBoughTex.anisotropy=R.capabilities.getMaxAnisotropy();
 
-const ch3SpruceTrunkGeo=buildBranchingTrunkGeo([[[[0,-.22,0],[.05,2.2,-.04],[-.03,4.8,.05],[.02,7.4,0]],[.34,.20,.11,.025],7]]);
+// Flared 4-way gnarled buttress roots gripping the Icelandic mossy terrain at every spruce trunk base!
+const ch3SpruceTrunkGeo=buildBranchingTrunkGeo([
+ [[[0,-.22,0],[.05,2.2,-.04],[-.03,4.8,.05],[.02,7.4,0]],[.42,.22,.11,.025],7],
+ [[[0,.48,0],[.46,.14,.38],[.96,-.16,.76]],[.19,.12,.045],5],
+ [[[0,.45,0],[-.48,.12,.34],[-.98,-.16,.68]],[.18,.11,.045],5],
+ [[[0,.44,0],[.40,.12,-.42],[.86,-.16,-.84]],[.18,.11,.045],5],
+ [[[0,.42,0],[-.42,.10,-.38],[-.88,-.16,-.78]],[.17,.10,.045],5]
+]);
 const ch3SpruceCrownGeo=(()=>{
  const pos=[],uv=[],rgb=[],idx=[],c=col(0),cDark=col('#4d6a5f'),cMid=col('#729284'),cTip=col('#a4c0b0');
  for(let tier=0;tier<9;tier++){
@@ -2336,7 +2399,6 @@ const ch3SpruceCrownGeo=(()=>{
   for(let j=0;j<fronds;j++){
    const n=tier*53+j*17,a=j*tau/fronds+tier*.68,r=radius*(.76+.36*hash(n)),h=base+.22*hash(n+2);
    const first=pos.length/3;
-   // Curved UV-mapped drooping conifer bough card (base at trunk -> wide feathery needle spray -> drooping outer tip!)
    const pts=[
     [-.34,.62,h+.26,.34, 0,.45],
     [0,1.08,h-.12,.58, .5,1.0],
@@ -2365,7 +2427,7 @@ const ch3SpruceCrownGeo=(()=>{
  }
  return g;
 })();
-const ch3SpruceMat=new T.MeshStandardMaterial({map:spruceBoughTex,vertexColors:true,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.88,metalness:0,envMapIntensity:.12});
+const ch3SpruceMat=new T.MeshStandardMaterial({map:spruceBoughTex,vertexColors:true,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.84,metalness:0,envMapIntensity:.14});
 ch3SpruceMat.onBeforeCompile=shader=>{
  shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
  shader.vertexShader='uniform float uTime,originStation;varying float spH,spAhead;varying vec3 spP;\n'+shader.vertexShader
@@ -2375,18 +2437,20 @@ ch3SpruceMat.onBeforeCompile=shader=>{
    transformed.x+=sin(uTime*1.35+st*.08+instanceMatrix[3].x*.18)*spH*spH*.26;`)
   .replace('#include <project_vertex>','#include <project_vertex>\n spAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
  shader.fragmentShader='varying float spH,spAhead;varying vec3 spP;\n'+shader.fragmentShader
-  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+  .replace('#include <alphatest_fragment>',`
+   diffuseColor.a=clamp((diffuseColor.a-.24)/max(fwidth(diffuseColor.a),.001)+.5,0.,1.);
+   #include <alphatest_fragment>
    if(spAhead>164.){float cov=1.-smoothstep(164.,216.,spAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
   .replace('#include <color_fragment>',`#include <color_fragment>
    float innerAO=smoothstep(.25,1.75,length(spP.xz));
-   diffuseColor.rgb*=(.68+.32*innerAO);`)
+   diffuseColor.rgb*=(.66+.34*innerAO);`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    vec3 vN=normalize(vViewPosition);
    float wetRim=pow(max(1e-4,1.-abs(dot(normal,vN))),2.6)*(.35+.65*spH);
    float upSky=smoothstep(.15,.90,normal.y);
    reflectedLight.indirectDiffuse+=diffuseColor.rgb*(vec3(.42,.60,.56)*wetRim+vec3(.16,.24,.24)*upSky);`);
 };
-ch3SpruceMat.customProgramCacheKey=()=>'ch3-nordic-spruce-needle-v3';
+ch3SpruceMat.customProgramCacheKey=()=>'ch3-nordic-spruce-needle-v4';
 const ch3SpruceTrunks=new T.InstancedMesh(ch3SpruceTrunkGeo,stemMaterial,58);ch3SpruceTrunks.frustumCulled=false;ch3SpruceTrunks.castShadow=true;strip.add(ch3SpruceTrunks);
 const ch3SpruceCrowns=new T.InstancedMesh(ch3SpruceCrownGeo,ch3SpruceMat,58);ch3SpruceCrowns.frustumCulled=false;ch3SpruceCrowns.castShadow=ch3SpruceCrowns.receiveShadow=true;strip.add(ch3SpruceCrowns);
 
@@ -2414,7 +2478,7 @@ const ch1BlossomCrownGeo=buildFluffyClusterGeo([
  [.04,2.24,.02,.88],[-.68,1.98,.28,.72],[.64,2.08,-.26,.74],[.12,2.16,-.52,.68],
  [-.26,1.76,-.16,.64],[.30,1.84,.36,.62],[.02,2.78,.04,.68]
 ],['#f5c2d2','#ffedf3','#ffffff'],2.6,.42);
-const ch1BlossomMat=new T.MeshStandardMaterial({map:blossomAtlas,vertexColors:true,emissive:'#46242c',emissiveIntensity:.34,alphaTest:.24,alphaToCoverage:true,side:T.DoubleSide,roughness:.88,metalness:0,envMapIntensity:.24});
+const ch1BlossomMat=new T.MeshStandardMaterial({map:blossomAtlas,vertexColors:true,emissive:'#46242c',emissiveIntensity:.34,alphaTest:.24,alphaToCoverage:true,side:T.DoubleSide,roughness:.84,metalness:0,envMapIntensity:.24});
 ch1BlossomMat.onBeforeCompile=shader=>{
  shader.uniforms.uTime=grassClock;shader.uniforms.originStation=meadowOrigin;
  shader.vertexShader='uniform float uTime,originStation;varying float blH,blAhead;\n'+shader.vertexShader
@@ -2424,7 +2488,9 @@ ch1BlossomMat.onBeforeCompile=shader=>{
    transformed.x+=sin(uTime*1.75+st*.11+instanceMatrix[3].x*.22)*.10*blH;`)
   .replace('#include <project_vertex>','#include <project_vertex>\n blAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
  shader.fragmentShader='varying float blH,blAhead;\n'+shader.fragmentShader
-  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+  .replace('#include <alphatest_fragment>',`
+   diffuseColor.a=clamp((diffuseColor.a-.22)/max(fwidth(diffuseColor.a),.001)+.5,0.,1.);
+   #include <alphatest_fragment>
    if(blAhead>164.){float cov=1.-smoothstep(164.,216.,blAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    #if NUM_DIR_LIGHTS > 0
@@ -2434,9 +2500,105 @@ ch1BlossomMat.onBeforeCompile=shader=>{
    reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(vec3(.78,.54,.60)*bLit*.72+vec3(.36,.28,.30)*rimB);
    #endif`);
 };
-ch1BlossomMat.customProgramCacheKey=()=>'ch1-alpine-blossom-v2';
+ch1BlossomMat.customProgramCacheKey=()=>'ch1-alpine-blossom-v3';
 const ch1BlossomTrunks=new T.InstancedMesh(saplingSkeletonGeo,stemMaterial,22);ch1BlossomTrunks.frustumCulled=false;ch1BlossomTrunks.castShadow=true;strip.add(ch1BlossomTrunks);
 const ch1BlossomCrowns=new T.InstancedMesh(ch1BlossomCrownGeo,ch1BlossomMat,22);ch1BlossomCrowns.frustumCulled=false;ch1BlossomCrowns.castShadow=ch1BlossomCrowns.receiveShadow=true;strip.add(ch1BlossomCrowns);
+
+// === FOREST-FLOOR MICRO-ECOLOGY: 72 BOTANICAL ARCHING WOODLAND FERNS + 24 MOSSY FALLEN LOGS WITH ALPINE MUSHROOMS ===
+const fernAtlas=brushTexture(512,512,(g,w,h)=>{
+ g.clearRect(0,0,w,h);
+ // Classic botanical pinnate woodland sword fern frond with alternating tapering pinnae & central rachis vein
+ g.strokeStyle='#385e2a';g.lineWidth=7;g.lineCap='round';
+ g.beginPath();g.moveTo(w*.5,h-8);g.quadraticCurveTo(w*.51,h*.48,w*.5,24);g.stroke();
+ for(let i=0;i<24;i++){
+  const t=i/23,y=h-38-t*(h-72),len=Math.sin(Math.pow(t,.72)*Math.PI)*188+18;
+  for(const side of [-1,1]){
+   const ang=side*(.30+.22*t),tipX=w*.5+side*len,tipY=y-len*.28;
+   const gr=g.createLinearGradient(w*.5,y,tipX,tipY);
+   gr.addColorStop(0,'#2c582b');gr.addColorStop(.55,'#558a3c');gr.addColorStop(1,'#8eb854');
+   g.fillStyle=gr;g.beginPath();
+   g.moveTo(w*.5,y+7*(1-t*.5));
+   g.quadraticCurveTo(w*.5+side*len*.5,y-14*(1-t*.45),tipX,tipY);
+   g.quadraticCurveTo(w*.5+side*len*.5,y+12*(1-t*.45),w*.5,y-5*(1-t*.5));
+   g.closePath();g.fill();
+  }
+ }
+});
+fernAtlas.anisotropy=R.capabilities.getMaxAnisotropy();
+const fernGeo=(()=>{
+ // 7 gracefully outward-arching curved botanical fern fronds radiating from a lush forest-floor rosette!
+ const pos=[],nrm=[],uv=[],idx=[];let vOff=0;
+ for(let f=0;f<7;f++){
+  const a=f*tau/7+.22*Math.sin(f*3),ca=Math.cos(a),sa=Math.sin(a),arch=.85+.25*hash(f*17);
+  const segs=4;
+  for(let s=0;s<=segs;s++){
+   const t=s/segs,dist=t*1.18*arch,rise=Math.sin(t*Math.PI*.74)*.62*arch,halfW=(.36*(1-t*.35))*Math.sin(Math.max(.12,t*Math.PI));
+   const px=-sa,pz=ca;
+   pos.push(ca*dist-px*halfW,rise,sa*dist-pz*halfW, ca*dist+px*halfW,rise,sa*dist+pz*halfW);
+   const nv=V(ca*.35,.88,sa*.35).normalize();
+   nrm.push(nv.x,nv.y,nv.z, nv.x,nv.y,nv.z);
+   uv.push(0,t, 1,t);
+   if(s){const k=vOff+(s-1)*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+  }
+  vOff+=(segs+1)*2;
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ g.setAttribute('normal',new T.Float32BufferAttribute(nrm,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(idx);return g;
+})();
+const fernMat=new T.MeshStandardMaterial({map:fernAtlas,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.76,metalness:0,envMapIntensity:.18});
+fernMat.onBeforeCompile=shader=>{
+ shader.uniforms.uTime=grassClock;shader.uniforms.uWake=bikeWake;shader.uniforms.chapterMix=mountainU.mChapter;shader.uniforms.originStation=meadowOrigin;
+ shader.vertexShader='uniform float uTime,originStation;uniform vec4 uWake;varying float fTip,fAhead;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+   fTip=uv.y;
+   float st=originStation-instanceMatrix[3].z;
+   transformed.y+=sin(uTime*2.4+instanceMatrix[3].x*.6+st*.25)*.048*fTip*fTip;
+   vec2 fD=vec2(instanceMatrix[3].x,instanceMatrix[3].z+uWake.w)-uWake.xy;
+   float fR=length(fD),fPush=exp(-fR*fR*.18)*uWake.z*fTip*fTip*.28;
+   vec2 fDir=fR>.01?fD/fR:vec2(1.,0.);
+   transformed.x+=fDir.x*fPush;transformed.z+=fDir.y*fPush;`)
+  .replace('#include <project_vertex>','#include <project_vertex>\n fAhead=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='uniform vec3 chapterMix;varying float fTip,fAhead;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`
+   diffuseColor.a=clamp((diffuseColor.a-.24)/max(fwidth(diffuseColor.a),.001)+.5,0.,1.);
+   #include <alphatest_fragment>
+   if(fAhead>150.){float cov=1.-smoothstep(150.,195.,fAhead);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
+  .replace('#include <color_fragment>',`#include <color_fragment>
+   diffuseColor.rgb*=mix(vec3(.62,.74,.62),vec3(1.14,1.12,.92),fTip);
+   if(chapterMix.y>.005){
+    float fl=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.56,.26,.12),vec3(.96,.66,.24),fTip)*clamp(fl*1.7,.42,1.3),chapterMix.y*.92);
+   }
+   if(chapterMix.z>.005){
+    float fl=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.12,.22,.18),vec3(.30,.44,.34),fTip)*clamp(fl*1.7,.40,1.28),chapterMix.z*.90);
+   }`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   #if NUM_DIR_LIGHTS > 0
+   vec3 lD=directionalLights[0].direction,vN=normalize(vViewPosition);
+   float sss=pow(max(1e-4,dot(vN,-normalize(lD+normal*.25))),2.3)*fTip;
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*mix(vec3(.56,.66,.16),vec3(.92,.44,.12),chapterMix.y)*sss*.72;
+   #endif`);
+};
+fernMat.customProgramCacheKey=()=>'woodland-botanical-ferns-v1';
+const woodlandFerns=new T.InstancedMesh(fernGeo,fernMat,72);woodlandFerns.frustumCulled=false;woodlandFerns.receiveShadow=true;strip.add(woodlandFerns);
+
+// Mossy Fallen Woodland Logs + Tiny Alpine Toadstool Mushrooms nestled into the roadside grass!
+const fallenLogGeo=new T.CylinderGeometry(.22,.27,2.15,9);fallenLogGeo.rotateZ(Math.PI/2);
+const forestLogs=new T.InstancedMesh(fallenLogGeo,stemMaterial,24);forestLogs.frustumCulled=false;forestLogs.castShadow=forestLogs.receiveShadow=true;strip.add(forestLogs);
+const mushGeo=mergeSimple([
+ [cyl,0,.09,0,.032,.18,.032,'#f2ead4'],
+ [new T.ConeGeometry(.105,.075,8),0,.19,0,1,1,1,'#cf4832'],
+ [cyl,.12,.06,.08,.024,.12,.024,'#f0e6cc'],
+ [new T.ConeGeometry(.078,.06,7),.12,.13,.08,1,1,1,'#e6a638'],
+ [cyl,-.09,.055,-.06,.022,.11,.022,'#eee4c8'],
+ [new T.ConeGeometry(.068,.055,7),-.09,.115,-.06,1,1,1,'#d45238']
+]);
+const forestMushrooms=new T.InstancedMesh(mushGeo,new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),24);
+forestMushrooms.frustumCulled=false;strip.add(forestMushrooms);
 
 function stockFieldBoundary(chunk){
  const origin=chunk*20,oakStation=48+Math.ceil((origin-36-48)/266)*266,x=center(oakStation)-12.2;
@@ -2612,6 +2774,34 @@ function stockFieldBoundary(chunk){
  ch2MapleCrowns.count=mpCnt;ch2MapleCrowns.instanceMatrix.needsUpdate=true;
  ch3SpruceTrunks.count=spCnt;ch3SpruceTrunks.instanceMatrix.needsUpdate=true;
  ch3SpruceCrowns.count=spCnt;ch3SpruceCrowns.instanceMatrix.needsUpdate=true;
+
+ // Stock 72 botanical arching woodland sword ferns & 24 mossy fallen logs with alpine mushrooms along forest flanks!
+ let fnCnt=0,lgCnt=0;
+ const fnStart=Math.floor((origin-20)/5.5)*5.5;
+ for(let s=fnStart;s<origin+215&&fnCnt<72;s+=5.5){
+  if(Math.abs(mod(s-169+246,492)-246)<13)continue;
+  const n=s*149+67,side=hash(n)>.5?1:-1,off=4.85+hash(n+5)*7.8;
+  if(side>0&&Math.abs(mod(s-63+133,266)-133)<13)continue;
+  const wallPh=mod(s-48+133,266)-133;
+  if(side<0&&wallPh>=-35&&wallPh<=50&&Math.abs(off-5.85)<1.4)continue;
+  const fx=center(s)+side*off,fy=surface(fx,s),sc=.62+hash(n+11)*.52;
+  put(woodlandFerns,fnCnt++,fx,fy-.04,origin-s,sc,sc,sc,0,hash(n+19)*tau,0);
+ }
+ woodlandFerns.count=fnCnt;woodlandFerns.instanceMatrix.needsUpdate=true;
+
+ const lgStart=Math.floor((origin-20)/18)*18;
+ for(let s=lgStart;s<origin+210&&lgCnt<24;s+=18){
+  if(Math.abs(mod(s-169+246,492)-246)<18)continue;
+  const n=s*173+89,side=hash(n)>.5?1:-1,off=6.6+hash(n+7)*8.2;
+  if(side>0&&Math.abs(mod(s-63+133,266)-133)<15)continue;
+  const wallPh=mod(s-48+133,266)-133;
+  if(side<0&&wallPh>=-35&&wallPh<=50&&off<8.2)continue;
+  const lx=center(s)+side*off,ly=surface(lx,s),yaw=hash(n+13)*tau,sc=.85+hash(n+17)*.45;
+  put(forestLogs,lgCnt,lx,ly+.12,origin-s,sc,sc,sc,.06*Math.sin(n),yaw,.08*Math.cos(n));
+  put(forestMushrooms,lgCnt++,lx+Math.cos(yaw)*.45,ly+.02,origin-s+Math.sin(yaw)*.45,sc*1.15,sc*1.15,sc*1.15,0,yaw+1.2,0);
+ }
+ forestLogs.count=lgCnt;forestLogs.instanceMatrix.needsUpdate=true;
+ forestMushrooms.count=lgCnt;forestMushrooms.instanceMatrix.needsUpdate=true;
 }
 
 
@@ -3528,6 +3718,19 @@ fieldPatch(-29,-66,22,25,-4,12,[[-25,-55,10,3.8,'#acb763'],[-24,-59.9,11,3.8,'#c
   put(hillShrubs,hs++,lx-bankOffset-6,ly-.12,lz,sc*1.2,sc*.95,sc*1.2,0,hash(i*31)*tau,0);
  }
  hillShrubs.count=hs;hillShrubs.receiveShadow=true;castleEstate.add(hillShrubs);
+ // Anchor lush alpine woodland ferns & toe boulders right along the front-left castle hill base seam!
+ const hillFernMat=new T.MeshStandardMaterial({map:fernAtlas,alphaTest:.26,alphaToCoverage:true,side:T.DoubleSide,roughness:.78});
+ const hillFerns=new T.InstancedMesh(fernGeo,hillFernMat,28);
+ let hf=0;
+ for(let i=0;i<28;i++){
+  const ang=Math.PI*.12+i*.11,rr=.76+.18*hash(i*37);
+  const lx=-29+Math.cos(ang)*22*rr,lz=-66+Math.sin(ang)*25*rr;
+  const ly=terraceY(lx,lz,-29,-66,22,25,-4,12);
+  if(ly<-.5||ly>6.5)continue;
+  const sc=1.05+hash(i*53)*.75;
+  put(hillFerns,hf++,lx-bankOffset-6,ly-.08,lz,sc,sc,sc,0,hash(i*71)*tau,0);
+ }
+ hillFerns.count=hf;hillFerns.receiveShadow=true;castleEstate.add(hillFerns);
 }
 fieldPatch(34,-77,27,30,-5,13,[[30,-58,9,4.3,'#b9a259'],[39,-58.4,7.2,5.6,'#97a457'],[38,-64,9,3.2,'#b7b064']],estateRight,0);
 
@@ -7693,6 +7896,18 @@ if(ch1Balloons.visible){
   bg.rotation.y=s.time*.08+u.phase;
   bg.scale.setScalar(u.baseSc*bFade);
  }
+}
+ch1SakuraPetals.visible=wCh1>.04;
+if(ch1SakuraPetals.visible){
+ const pSc=.92*Math.min(1,wCh1*2.2)*Math.max(0,1-weather.night*1.1);
+ for(let i=0;i<44;i++){
+  const ph=s.time*(.75+hash(i*19)*.65)+i*2.3;
+  const pz=-mod(s.distance*.75+i*2.6+s.time*2.6,46)+3.5;
+  const px=bike.position.x+(hash(i*29)-.5)*18+Math.sin(ph*1.3)*2.2;
+  const py=.55+mod(5.2-s.time*(.34+hash(i*37)*.28)+i*.8,5.4);
+  put(ch1SakuraPetals,i,px,py,pz,pSc,pSc,pSc,ph*1.6,ph*1.2,ph*2.0);
+ }
+ ch1SakuraPetals.instanceMatrix.needsUpdate=true;
 }
 ch2MapleLeaves.visible=wCh2>.04;
 if(ch2MapleLeaves.visible){
