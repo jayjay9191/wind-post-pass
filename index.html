@@ -301,7 +301,7 @@ const dummy=new T.Object3D();
 function batch(g,color,n){let mesh=new T.InstancedMesh(g,material(color),n);mesh.frustumCulled=false;mesh.castShadow=true;strip.add(mesh);return mesh;}
 const crown=new T.IcosahedronGeometry(1,1);
 const trunks=batch(cyl,"#755139",168);
-const posts=batch(box,"#8a6b48",140),rails=batch(box,"#ae865a",140),trees=batch(crown,"#518453",168),tops=batch(crown,"#76a356",168),boughs=batch(crown,"#689856",168),stones=batch(rock,"#a09d86",112);
+const posts=batch(box,"#8a6b48",140),rails=batch(box,"#ae865a",140),trees=batch(crown,"#518453",168),tops=batch(crown,"#76a356",168),boughs=batch(crown,"#689856",168),stones=batch(rock,"#a09d86",112);stones.castShadow=false;
 function put(m,i,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);}
 function restock(chunk){meadowOrigin.value=chunk*20;fillRoad(chunk);fillGrass(chunk);
 for(let i=0;i<70;i++){const s=(chunk-1)*20+i*4,z=20-i*4;for(let j=0;j<2;j++){const side=j*2-1,x=center(s)+side*4.25,k=i*2+j,h=height(x,s),x2=center(s+4)+side*4.25,h2=height(x2,s+4);
@@ -7310,7 +7310,7 @@ function rainFrame(){
  lensU.bikePos.value.copy(bike.position);
 }
 // Render scene depth, integrate the cloud slab at half resolution, dual-pass bloom + lens raindrops, resolve in screen space.
-const sceneRT=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType}),cloudRT=new T.WebGLRenderTarget(1,1,{depthBuffer:false});sceneRT.samples=Math.min(R.capabilities.maxSamples,small?2:8);sceneRT.texture.colorSpace=T.LinearSRGBColorSpace;sceneRT.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
+const sceneRT=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType}),cloudRT=new T.WebGLRenderTarget(1,1,{depthBuffer:false});sceneRT.samples=Math.min(R.capabilities.maxSamples,2);sceneRT.texture.colorSpace=T.LinearSRGBColorSpace;sceneRT.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
 const bloomOpts={type:T.HalfFloatType,depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter};
 const bloomRTa=new T.WebGLRenderTarget(1,1,bloomOpts),bloomRTb=new T.WebGLRenderTarget(1,1,bloomOpts);
 const bloomRTc=new T.WebGLRenderTarget(1,1,bloomOpts),bloomRTd=new T.WebGLRenderTarget(1,1,bloomOpts);
@@ -7322,17 +7322,17 @@ const shaftU={depthTex:U(sceneRT.depthTexture),sunUv:U(new T.Vector2(.35,.72)),s
 const godRayMat=new T.ShaderMaterial({uniforms:shaftU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D depthTex;uniform vec2 sunUv;uniform float strength,aspect;
 void main(){
  if(strength<.002){gl_FragColor=vec4(0.);return;}
- vec2 delta=(sunUv-uv0)*.048;
+ vec2 delta=(sunUv-uv0)*.076;
  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec2 p=uv0+delta*jitter;
  float accum=0.,decay=1.;
- for(int i=0;i<20;i++){
+ for(int i=0;i<12;i++){
   p+=delta;
   vec2 clamped=clamp(p,vec2(.001),vec2(.999));
   float skyOpen=step(.99992,texture2D(depthTex,clamped).r);
   float inBounds=step(0.,p.x)*step(p.x,1.)*step(0.,p.y)*step(p.y,1.);
   accum+=skyOpen*inBounds*decay;
-  decay*=.935;
+  decay*=.895;
  }
  float dist=length((uv0-sunUv)*vec2(aspect,1.));
  float radial=exp(-dist*1.65)*(.45+.55*smoothstep(1.35,.0,dist));
@@ -7727,6 +7727,7 @@ function resizeEffects(view){
  dropRT.setSize(hw,hh);
  dropU.aspect.value=cam.aspect;shaftU.aspect.value=cam.aspect;
 }
+let lastShaftOn=true;
 function renderPost(width){
  rimPhase.value.set(weather.dusk,weather.night,weather.rain);
  R.setRenderTarget(sceneRT);R.render(scene,cam);
@@ -7743,7 +7744,10 @@ function renderPost(width){
  lensU.flarePow.value=Math.max(0,(weather.dusk*.92+(1.-weather.dusk-weather.night-weather.rain)*.42)*(1.-weather.rain*.92)*(1.-weather.night*.90)*forwardVis);
  lensU.speedRush.value=clamp((state.speed-39)/19,0,1);
  lensU.shaftColor.value.setHex(0xfff1d4).lerp(shaftDuskCol,clamp(weather.dusk*.88+ch.y*.32*(1.-weather.night),0.,1.)).lerp(dayFill,ch.z*.42*(1.-weather.dusk)*(1.-weather.night)).lerp(shaftNightCol,weather.night*.9);
- quad.material=godRayMat;R.setRenderTarget(shaftRT);R.render(screen,ortho);
+ if(shaftU.strength.value>=.004||lastShaftOn){
+  quad.material=godRayMat;R.setRenderTarget(shaftRT);R.render(screen,ortho);
+  lastShaftOn=shaftU.strength.value>=.004;
+ }
  // Dual-scale optical bloom pyramid: 1/2-res tight inner glow (bloomRTc) + 1/4-res wide cinema halo (bloomRTa).
  bloomExtractU.src.value=sceneRT.texture;
  quad.material=bloomExtractMat;R.setRenderTarget(bloomRTc);R.render(screen,ortho);
@@ -8638,7 +8642,8 @@ function setTour(on){
  el("tour").textContent=on?"退出观景":"观景";el("tour").setAttribute("aria-pressed",String(on));
 }
 el("tour").onclick=()=>{if(state.running)setTour(!touring);};
-function resize(){const cap=qualityMode==='low'?1:qualityMode==='high'?1.75:1.35;R.setPixelRatio(Math.min(devicePixelRatio,cap));R.setSize(innerWidth,innerHeight,false);R.getDrawingBufferSize(viewSize);cam.aspect=innerWidth/innerHeight;sceneRT.setSize(viewSize.x,viewSize.y);cloudRT.setSize(Math.ceil(viewSize.x/2),Math.ceil(viewSize.y/2));lensU.pixel.value.set(1/cloudRT.width,1/cloudRT.height);lensU.aspect.value=cam.aspect;resizeEffects(viewSize);}
+let dynScale=1,avgDt=.016,drsCool=0;
+function resize(){const cap=(qualityMode==='low'?1:qualityMode==='high'?1.65:1.25)*dynScale;sceneRT.samples=qualityMode==='low'?0:qualityMode==='high'?Math.min(R.capabilities.maxSamples,4):Math.min(R.capabilities.maxSamples,2);R.setPixelRatio(Math.min(devicePixelRatio,cap));R.setSize(innerWidth,innerHeight,false);R.getDrawingBufferSize(viewSize);cam.aspect=innerWidth/innerHeight;sceneRT.setSize(viewSize.x,viewSize.y);cloudRT.setSize(Math.ceil(viewSize.x/2),Math.ceil(viewSize.y/2));lensU.pixel.value.set(1/cloudRT.width,1/cloudRT.height);lensU.aspect.value=cam.aspect;resizeEffects(viewSize);}
 function changeLens(d){state.target=clamp(state.target+d,0,1);}
 function start(){if(state.running)return;const firstStart=!state.started;state.running=state.started=true;el("panel").hidden=true;el("hud").hidden=false;sound.unlock();if(firstStart&&!state.autoGas){state.speed=14;showToast("按住 W 加速 · A/D 压弯过弯 · 空格甩尾起漂",2.2);}last=performance.now();raf=requestAnimationFrame(frame);}
 function stop(){if(!state.running)return;state.running=false;cancelAnimationFrame(raf);keys.clear();pointers.clear();sound.pause();el("panel").hidden=false;el("hud").hidden=true;el("heading").textContent="已暂停";el("go").textContent="继续骑行";el("go").focus();}
@@ -9175,7 +9180,7 @@ if(!reset&&s.running){
  sound.update(dt,s,weather,{bridgeZ,shelterNear:shelter.visible&&Math.abs(shelterZ)<10,depotId:Math.floor((s.distance+80)/266),millNear,aqNear,lhNear,abbeyCue:aqueductEstate.visible&&aqZ>-55&&aqZ<-25,lighthouseCue:lighthouseEstate.visible&&lhZ>-60&&lhZ<-30,lap});
 }
 if(s.time-hudTime>.08||reset){const kmh=Math.round(s.speed*3.6);el("v").textContent=kmh;const gb=el("gearBadge");if(gb)gb.textContent=kmh>=235?"MAX":kmh>=185?"G5":kmh>=140?"G4":kmh>=95?"G3":kmh>=55?"G2":"G1";const rTicks=el("rpmTicks");if(rTicks){const lit=Math.round(clamp(kmh/275,0,1)*12);const cs=rTicks.children;for(let i=0;i<cs.length;i++){cs[i].className='rpmTick'+(i<lit?(i>=10?' red':i>=8?' hi':' on'):'');}}el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent=s.points+" 分 · 邮包 "+s.delivered+(s.feverTimer>0?" · 狂热×2":"");const cc=el("cornerCue");if(cc){const sharp=s.running&&!touring&&s.speed>26&&Math.abs(s.aheadCurv)>.0052;cc.classList.toggle("show",sharp);if(sharp)cc.textContent=s.aheadCurv>0?"前方急右弯 · 准备起漂":"前方急左弯 · 准备起漂";}const tb=el("turboBar");if(tb){tb.value=s.turboTimer>0?1:s.turboCharge;tb.classList.toggle("t2",s.turboCharge>=.55&&s.turboCharge<.90);tb.classList.toggle("t3",s.turboCharge>=.90||s.turboPower>=70);}const sb=el("streakBadge");if(sb)sb.textContent=s.streak>1?("×"+s.streak):"";const cw=el("comboWrap"),cf=el("comboFill");if(cw&&cf){cw.classList.toggle("show",s.streak>1&&s.comboTimer>0);cf.style.width=(clamp(s.comboTimer/6,0,1)*100).toFixed(0)+"%";}const rm=el("routeMap"),rd=el("routeDot");if(rm&&rd){rm.classList.toggle("show",s.mode==='race'&&s.running&&!touring);rd.style.left=(clamp(s.distance/2160,0,1)*100).toFixed(1)+"%";}const pd=el("paceDelta");if(pd&&s.time>paceUntil)pd.className="";const rt=el("raceTimer");if(rt){rt.style.display=s.mode==='race'?'inline':'none';if(s.mode==='race'){rt.textContent=s.timeLeft.toFixed(1)+"s";rt.classList.toggle("low",s.timeLeft<8);}}const rb=el("raceBar");if(rb)rb.value=clamp(s.distance/2160,0,1);const bp=el("bountyPill");if(bp){bp.classList.toggle("show",s.running&&!touring);bp.textContent="悬赏 · "+activeBounty.label+" ("+activeBounty.cur+"/"+activeBounty.goal+")";}const wb=el("windBanner");if(wb){wb.classList.toggle("show",s.windDir!==0);if(s.windDir!==0)wb.textContent=s.windDir>0?"左侧强阵风 · 反打方向稳住":"右侧强阵风 · 反打方向稳住";}const cb=el("cwwBtn");if(cb)cb.classList.toggle("show",s.running&&!touring&&s.cwwWindow>0);const dv=el("dangerVignette");if(dv){dv.classList.toggle("hit",s.hitFlash>.15);dv.classList.toggle("fever",s.feverTimer>0&&s.hitFlash<=.15);}const db=el("deliverBtn");if(db){db.classList.toggle("show",inDeliv);if(inDeliv)db.textContent=(depRem>=4&&depRem<=36)?"精准抛投 +5s [J]":"抛投邮包 +3s [J]";}const chEl=el("chapterLabel");const chD=mod(s.distance,2160),chIdxNow=chD<620?0:chD<1300?1:2;if(chEl)chEl.textContent=chIdxNow===0?"风车谷":chIdxNow===1?"云岚古道":"布里吉斯湾";syncChapterTheme(chIdxNow,!reset);const cbBan=el("chapterBanner");if(cbBan&&s.time>bannerUntil)cbBan.classList.remove("show");el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
-function frame(now){if(!state.running)return;let dt=Math.min((now-last)/1000,.2);last=now;update(dt);draw(dt);raf=requestAnimationFrame(frame);}
+function frame(now){if(!state.running)return;let dt=Math.min((now-last)/1000,.2);last=now;avgDt=avgDt*.92+dt*.08;drsCool-=dt;if(drsCool<=0&&qualityMode!=='high'){if(avgDt>.024&&dynScale>.76){dynScale=Math.max(.75,+(dynScale-.08).toFixed(2));resize();drsCool=2.2;}else if(avgDt<.0172&&dynScale<1){dynScale=Math.min(1,+(dynScale+.06).toFixed(2));resize();drsCool=3.0;}}update(dt);draw(dt);raf=requestAnimationFrame(frame);}
 applyLivery(career.livery);resize();draw(0,true);el("go").textContent="出发";el("go").disabled=false;addEventListener("resize",()=>{resize();draw(0,true);});
 // QA_HOOK
 }
