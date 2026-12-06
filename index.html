@@ -2997,19 +2997,18 @@ function stockFieldBoundary(chunk){
  stockGameplayProps(origin);
 }
 
-// === INTERACTIVE GAMEPLAY 3D ASSETS: JUMP RAMPS, GLOWING WIND BOOST RINGS, ROAD HAZARDS, THROWN MAIL PARCEL, TURBO FLAMES & DRIFT SPARKS ===
+// === INTERACTIVE GAMEPLAY 3D ASSETS: CLEAN 4-BEAT RHYTHM (56m SPACING — ZERO VISUAL CLUTTER!) ===
 function gameplaySlot(idx){
  if(idx<3)return null;
- const s=idx*46;
- // Never overlap bridge decks or postal depot aprons!
- if(Math.abs(mod(s-169+246,492)-246)<24)return null;
- if(Math.abs(mod(s-63+133,266)-133)<22)return null;
- const kind=idx%4; // 0 = Ramp + Aerial Ring | 2 = Ground Wind Ring | 1 = Single/Twin Chicane Hazard | 3 = Rolling Cross-Boulder / Hazard
+ const s=idx*56;
+ // Generous clearance around bridge decks and postal depot aprons!
+ if(Math.abs(mod(s-169+246,492)-246)<26)return null;
+ if(Math.abs(mod(s-63+133,266)-133)<26)return null;
+ const kind=idx%4; // 0 = Ramp + Aerial Ring | 1 = Hazard/Chicane | 2 = Ground Wind Ring | 3 = Rolling Boulder (Ch2/3) or Hazard
  const side=hash(idx*37+11)>.5?1:-1;
  if(kind===0)return {idx,type:'ramp',s,lane:side*1.05,ringS:s+14.5,ringY:2.45};
  if(kind===2)return {idx,type:'ring',s,lane:side*1.52,ringY:1.52};
- if(kind===3&&idx>=7)return {idx,type:'roller',s,lane:0,phase:hash(idx*61)*tau,amp:1.95};
- // Twin-lane chicane in Ch2/Ch3 or every 2nd hazard slot leaving a tight gap to weave through!
+ if(kind===3&&idx>=6)return {idx,type:'roller',s,lane:0,phase:hash(idx*61)*tau,amp:1.95};
  const isTwin=(s>560||idx%8===5);
  if(isTwin)return {idx,type:'chicane',s,lanes:[side*1.92,-side*1.92]};
  return {idx,type:'hazard',s,lane:side*1.48};
@@ -3118,24 +3117,33 @@ roadHazardMat.onBeforeCompile=shader=>{
 };
 roadHazardMat.customProgramCacheKey=()=>'gameplay-road-hazard-v2';
 const roadHazards=new T.InstancedMesh(roadHazardGeo,roadHazardMat,18);roadHazards.frustumCulled=false;roadHazards.castShadow=roadHazards.receiveShadow=true;strip.add(roadHazards);
-// 3.2) Rolling Cross-Boulder Hazard (dynamically rolls laterally across road in Ch2/Ch3 & Master/Hell!)
-const rollerGeo=new T.DodecahedronGeometry(.78,1);
-const rollerMat=new T.MeshStandardMaterial({color:'#6a6d66',map:cliffDiff,normalMap:cliffNor,roughness:.88,emissive:'#ff5a18',emissiveIntensity:.35});
+// 3.2) Sculpted Mossy Cracked Rolling Cross-Boulder with Ground Caution Halo!
+const rollerGeo=mergeSimple([
+ [new T.DodecahedronGeometry(.76,1),0,0,0,1.06,.94,1.04,'#686c64'],
+ [new T.DodecahedronGeometry(.46,1),.32,.24,.18,1,.88,.95,'#555c52'],
+ [new T.DodecahedronGeometry(.38,1),-.34,-.18,.26,.95,1.02,.90,'#777b70']
+]);
+const rollerMat=new T.MeshStandardMaterial({vertexColors:true,map:cliffDiff,normalMap:cliffNor,roughness:.84,emissive:'#ff5418',emissiveIntensity:.28});
 const rollingBoulder=new T.Mesh(rollerGeo,rollerMat);rollingBoulder.castShadow=rollingBoulder.receiveShadow=true;rollingBoulder.visible=false;scene.add(rollingBoulder);
+const rollerHalo=new T.Mesh(new T.RingGeometry(.72,.96,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#ff7a2e',transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
+rollerHalo.visible=false;scene.add(rollerHalo);
 
-// 3.5) Floating Apex-Guide Postal Wind Chimes (5-chime golden curves guiding optimal racing lines & drift apexes!)
+// 3.5) Sculpted Winged Bronze Postal Bell Chimes (clean 5-chime apex curves, 52m rhythm!)
 function chimeGroup(gIdx){
  if(gIdx<3)return null;
- const baseS=gIdx*38;
- if(Math.abs(mod(baseS-169+246,492)-246)<20)return null;
+ const baseS=gIdx*52;
+ if(Math.abs(mod(baseS-169+246,492)-246)<24)return null;
+ if(Math.abs(mod(baseS-63+133,266)-133)<22)return null;
  const side=hash(gIdx*53+7)>.5?1:-1;
  const lane=side*(.85+hash(gIdx*29+3)*.85);
  return {gIdx,baseS,lane};
 }
 const windChimeGeo=mergeSimple([
- [new T.OctahedronGeometry(.26,0),0,0,0,.85,1.25,.85,'#ffd864'],
- [new T.TorusGeometry(.30,.032,6,16),0,0,0,1,1,1,'#7ef4ff'],
- [new T.OctahedronGeometry(.11,0),0,.38,0,1,1,1,'#fff5c8']
+ [new T.ConeGeometry(.24,.38,10),0,.06,0,1,1,1,'#f2c85b'],
+ [new T.SphereGeometry(.12,8,6),0,-.14,0,1,1,1,'#ffe9a8'],
+ [new T.TorusGeometry(.32,.028,6,18),0,.04,0,1,1,1,'#7ef4ff'],
+ [box,-.28,.12,0,.22,.05,.10,'#fff3cf'],
+ [box,.28,.12,0,.22,.05,.10,'#fff3cf']
 ]);
 const windChimeMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.55,roughness:.24,emissive:'#ffbf36',emissiveIntensity:.75});
 windChimeMat.onBeforeCompile=shader=>{
@@ -3217,12 +3225,17 @@ for(const sx of [-.18,.18]){
 // 6.9) Dynamic Brake-Light Bloom Halo (ignites bright crimson when braking or entering heavy drift!)
 const brakeBloomMat=new T.MeshBasicMaterial({color:'#ff2416',transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false});
 const brakeBloom=new T.Mesh(round,brakeBloomMat);brakeBloom.scale.set(.26,.16,.22);brakeBloom.visible=false;scene.add(brakeBloom);
+// 6.10) Landing Impact Dust/Gold Shockwave Ring & Parabolic Parcel Golden Trail!
+const landRingMat=new T.MeshBasicMaterial({color:'#ffe49c',transparent:true,opacity:.68,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+const landRing=new T.Mesh(new T.RingGeometry(.45,.95,28).rotateX(-Math.PI/2),landRingMat);landRing.visible=false;scene.add(landRing);
+const parcelTrailMat=new T.MeshBasicMaterial({color:'#ffdc7a',transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false});
+const parcelTrail=new T.InstancedMesh(new T.SphereGeometry(.09,6,6),parcelTrailMat,10);parcelTrail.frustumCulled=false;parcelTrail.visible=false;scene.add(parcelTrail);
 
 function stockGameplayProps(origin){
  let rCnt=0,wCnt=0,hCnt=0,cCnt=0;
  activeChimes.length=0;
- const startIdx=Math.max(3,Math.floor((origin-15)/46));
- for(let idx=startIdx;idx*46<origin+195;idx++){
+ const startIdx=Math.max(3,Math.floor((origin-15)/56));
+ for(let idx=startIdx;idx*56<origin+195;idx++){
   const item=gameplaySlot(idx);if(!item)continue;
   const yaw=-Math.atan(slope(item.s));
   if(item.type==='ramp'){
@@ -3247,9 +3260,9 @@ function stockGameplayProps(origin){
    }
   }
  }
- // Populate apex-guiding 5-chime golden curves!
- const cStart=Math.max(3,Math.floor((origin-12)/38));
- for(let gIdx=cStart;gIdx*38<origin+175&&cCnt<45;gIdx++){
+ // Populate apex-guiding 5-chime golden curves (52m rhythm)!
+ const cStart=Math.max(3,Math.floor((origin-12)/52));
+ for(let gIdx=cStart;gIdx*52<origin+175&&cCnt<45;gIdx++){
   const grp=chimeGroup(gIdx);if(!grp)continue;
   for(let k=0;k<5&&cCnt<45;k++){
    const cs=grp.baseS+k*4.2,cid='c'+gIdx+'_'+k;
@@ -7694,6 +7707,9 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
  float outLuma=dot(outCol,vec3(.2126,.7152,.0722));
  float satBoost=1.+(.165-.060*chapterMix.z)*(1.-nightLevel*.65-stormLevel*.55);
  outCol=max(vec3(0.),mix(vec3(outLuma),outCol,satBoost));
+ // Subtle 3-World Cinema Color Grading (Ch2 Tsushima warm crimson highlights / Ch3 Death Stranding cool cyan-slate shadows)
+ outCol*=mix(vec3(1.),vec3(1.04,.97,.92),chapterMix.y*(1.-nightLevel*.7));
+ outCol*=mix(vec3(1.),vec3(.92,.98,1.05),chapterMix.z*(1.-nightLevel*.5));
  float toeLift=smoothstep(0.,.14,outLuma);
  outCol*=mix(.94,1.03,toeLift);
  // Crisp high-speed peripheral rush wind-streaks when throttling/sprinting > 140 km/h (keeps center crystal clear!)
@@ -8153,9 +8169,12 @@ const sound=(()=>{
  }
  function playCwwBoost(){
   if(!ready||muted||!active||!ctx)return;
-  tone(220,.32,.12,'sawtooth',860,0,.008,0,.45);
-  tone(440,.38,.10,'triangle',1320,.05,.01,0,.55);
-  pluck(1174.66,.65,.065,.06,0,.78);
+  // Twin-stage CWW afterburner ignition + rally exhaust crackle pop + turbo blow-off flutter!
+  tone(210,.30,.12,'sawtooth',880,0,.008,0,.45);
+  tone(440,.36,.10,'triangle',1360,.05,.01,0,.55);
+  for(const dt of [.02,.08,.15])tone(140+dt*400,.045,.09,'sawtooth',48,dt,.003,(dt-.08)*3,.22);
+  for(let i=0;i<3;i++)tone(1680-i*210,.065,.032,'sine',1180-i*140,.22+i*.055,.006,0,.45);
+  pluck(1174.66,.65,.062,.06,0,.78);
  }
  function playBountyDone(){
   if(!ready||muted||!active||!ctx)return;
@@ -8788,7 +8807,7 @@ stampKick*=Math.exp(-5.5*dt);
 chronoWarpKick*=Math.exp(-2.8*dt);if(chronoWarpKick<.005)chronoWarpKick=0;
 // Interactive Gameplay Checks: Jump Ramps, Wind Boost Rings (Ground & Aerial), Road Hazards & Near-Misses!
 if(!touring&&tourExit<0){
- const baseSlot=Math.floor(s.distance/46);
+ const baseSlot=Math.floor(s.distance/56);
  for(let idx=Math.max(3,baseSlot-1);idx<=baseSlot+2;idx++){
   const item=gameplaySlot(idx);if(!item)continue;
   if(item.type==='ramp'){
@@ -8873,7 +8892,7 @@ if(parcelAnim.active){
 changeLens((Number(keys.has("e"))-Number(keys.has("q")))*dt*.86);s.w=mix(s.w,s.target,ease(8,dt));if(Math.abs(s.target-s.w)<.0001)s.w=s.target;
 if(!pointers.size){const decay=Math.exp(-5.2*dt);s.yaw*=decay;s.pitch*=decay;if(Math.abs(s.yaw)+Math.abs(s.pitch)<.0005){s.yaw=0;s.pitch=0;}}
 if(touring){tourTime+=dt;if(tourTime>=15)setTour(false);}else if(tourExit>=0){tourExit+=dt;if(tourExit>=.65)tourExit=-1;}
-if(s.distance>=s.next){let hit=Math.abs(s.lane-sealLane())<1.16;if(!touring&&tourExit<0){if(hit){s.score++;s.points+=20;s.streak++;s.turboCharge=Math.min(1,s.turboCharge+.22);stampKick=1;triggerStampBurst();if(typeof triggerOdradekPulse==='function')triggerOdradekPulse(true);showToast(s.streak>1?"已盖邮戳 +20 · 连击 ×"+s.streak:"已盖邮戳 +20",1.4);}else{s.streak=0;showToast("错过邮标",1.1);}sound.stamp(hit,s.streak);}s.next+=72;}}
+if(s.distance>=s.next){s.next+=72;}}
 function sealLane(){return (Math.floor((state.next-65)/72)%2===0?-1:1)*1.65;}
 function shift(now,prev,val,reset){dustU[prev].value=reset?val:dustU[now].value;dustU[now].value=val;}
 function draw(dt,reset=false){const s=state,c=Math.floor(s.distance/20);if(c!==chunkId){restock(c);chunkId=c;}strip.position.z=mod(s.distance,20);showWaypoints(strip.position.z);
@@ -8951,23 +8970,35 @@ if(feverHalo.visible){
  feverHalo.rotation.y=s.time*4.5;
  const fp=1+.08*Math.sin(s.time*14);feverHalo.scale.set(fp,1,fp);
 }
-// Sync nearest active Rolling Cross-Boulder hazard!
+// Sync nearest active Rolling Cross-Boulder hazard + ground caution halo!
 {
  let foundR=null;
- const bSlot=Math.floor(s.distance/46);
- for(let idx=Math.max(7,bSlot);idx<=bSlot+4;idx++){
+ const bSlot=Math.floor(s.distance/56);
+ for(let idx=Math.max(6,bSlot);idx<=bSlot+4;idx++){
   const it=gameplaySlot(idx);
   if(it&&it.type==='roller'&&it.s>s.distance-6&&it.s<s.distance+165){foundR=it;break;}
  }
  rollingBoulder.visible=!reset&&!!foundR;
+ rollerHalo.visible=rollingBoulder.visible;
  if(rollingBoulder.visible){
   const rLane=Math.sin(s.time*curDiff().rollerSpd+foundR.phase)*foundR.amp;
   const rx=center(foundR.s)+rLane,ry=surface(rx,foundR.s)+.74;
   rollingBoulder.position.set(rx,ry,s.distance-foundR.s);
   rollingBoulder.rotation.z=-rLane*1.8;rollingBoulder.rotation.x=s.time*2.2;
+  rollerHalo.position.set(rx,surface(rx,foundR.s)+.05,s.distance-foundR.s);
+  const hp=.92+.14*Math.sin(s.time*9);rollerHalo.scale.set(hp,hp,1);
  }
 }
+// Sync Landing Impact Shockwave Ring & Parabolic Parcel Golden Trail!
+landRing.visible=!reset&&s.landSquash>.06;
+if(landRing.visible){
+ const prog=1-s.landSquash;
+ landRing.position.set(bike.position.x,.06,bike.position.z);
+ const lrSc=.65+prog*2.8;landRing.scale.set(lrSc,lrSc,1);
+ landRingMat.opacity=s.landSquash*.68;
+}
 thrownParcel.visible=!reset&&parcelAnim.active;
+parcelTrail.visible=thrownParcel.visible;
 if(thrownParcel.visible){
  const pt=clamp(parcelAnim.t,0,1);
  const px=T.MathUtils.lerp(parcelAnim.sx,parcelAnim.tx,pt);
@@ -8975,6 +9006,15 @@ if(thrownParcel.visible){
  const py=T.MathUtils.lerp(parcelAnim.sy,parcelAnim.ty,pt)+Math.sin(pt*Math.PI)*3.8;
  thrownParcel.position.set(px,py,pz);
  thrownParcel.rotation.set(pt*8.5,pt*6.2,pt*4.4);
+ for(let i=0;i<10;i++){
+  const tp=clamp(pt-i*.035,0,1);
+  const tx=T.MathUtils.lerp(parcelAnim.sx,parcelAnim.tx,tp);
+  const tz=T.MathUtils.lerp(parcelAnim.sz,parcelAnim.tz,tp);
+  const ty=T.MathUtils.lerp(parcelAnim.sy,parcelAnim.ty,tp)+Math.sin(tp*Math.PI)*3.8;
+  const sc=Math.max(.01,(1-i/10)*(pt>0?1:0));
+  put(parcelTrail,i,tx,ty,tz,sc,sc,sc,0,0,0);
+ }
+ parcelTrail.instanceMatrix.needsUpdate=true;
 }
 const depRem=nextDepotDist()-s.distance,depId=Math.round((nextDepotDist()-63)/266);
 const inDeliv=!reset&&s.running&&!touring&&depRem>=-10&&depRem<=58&&!deliveredDepots.has(depId);
@@ -9131,9 +9171,9 @@ for(const wheel of wheels)wheel.rotation.x=-mod(s.distance/C.radius,tau);atmosph
 if(lighthouseBeamMat)lighthouseBeamMat.uniforms.opacity.value=lhFade*(.05+weather.dusk*.22+weather.rain*.18+weather.night*.32);
 alpineMaterial.color.setRGB(1,1,1);
 shadow.position.set(bike.position.x,.039,.09);shadow.scale.y=1+(.8-weather.dir.y)*.25;
-seal.position.set(center(s.next)+sealLane(),.036,s.distance-s.next);seal.rotation.y=-Math.atan(slope(s.next));courierMotion(s.time,s.speed,s.roll);
+seal.visible=false;courierMotion(s.time,s.speed,s.roll);
 skyUniforms.rainCover.value=weather.rain;skyUniforms.night.value=weather.night;skyUniforms.dusk.value=weather.dusk;rainFrame();
-target.copy(bike.position);target.y+=1.2;if(reset)follow.copy(target);else follow.lerp(target,ease(4,dt));
+target.copy(bike.position);target.y+=1.2;if(reset)follow.copy(target);else follow.lerp(target,ease(5.2,dt));
 let yaw=s.yaw+bike.rotation.y,alt=.235+s.pitch;const len=Math.hypot(7.5,1.8);baseCam.set(Math.sin(yaw)*len*Math.cos(alt),len*Math.sin(alt),Math.cos(yaw)*len*Math.cos(alt)).add(follow);
 const camStation=s.distance-baseCam.z;baseCam.y=Math.max(.65,baseCam.y,surface(baseCam.x,camStation)+.85);
 aim.set(center(s.distance+10)+s.lane-1.40,1.93,-10);aim.lerp(target,Math.min(1,Math.abs(s.yaw)*.84+Math.abs(s.pitch)*.55));const vista=touring?T.MathUtils.smoothstep(tourTime,0,1.8)*(1-T.MathUtils.smoothstep(tourTime,3.6,6.6)):tourExit>=0?exitZoom*(1-T.MathUtils.smoothstep(tourExit,0,.65)):0;
@@ -9179,7 +9219,7 @@ if(!reset&&s.running){
  const lhNear=lighthouseEstate.visible?(1-T.MathUtils.smoothstep(Math.abs(lhZ+35),30,140)):0;
  sound.update(dt,s,weather,{bridgeZ,shelterNear:shelter.visible&&Math.abs(shelterZ)<10,depotId:Math.floor((s.distance+80)/266),millNear,aqNear,lhNear,abbeyCue:aqueductEstate.visible&&aqZ>-55&&aqZ<-25,lighthouseCue:lighthouseEstate.visible&&lhZ>-60&&lhZ<-30,lap});
 }
-if(s.time-hudTime>.08||reset){const kmh=Math.round(s.speed*3.6);el("v").textContent=kmh;const gb=el("gearBadge");if(gb)gb.textContent=kmh>=235?"MAX":kmh>=185?"G5":kmh>=140?"G4":kmh>=95?"G3":kmh>=55?"G2":"G1";const rTicks=el("rpmTicks");if(rTicks){const lit=Math.round(clamp(kmh/275,0,1)*12);const cs=rTicks.children;for(let i=0;i<cs.length;i++){cs[i].className='rpmTick'+(i<lit?(i>=10?' red':i>=8?' hi':' on'):'');}}el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent=s.points+" 分 · 邮包 "+s.delivered+(s.feverTimer>0?" · 狂热×2":"");const cc=el("cornerCue");if(cc){const sharp=s.running&&!touring&&s.speed>26&&Math.abs(s.aheadCurv)>.0052;cc.classList.toggle("show",sharp);if(sharp)cc.textContent=s.aheadCurv>0?"前方急右弯 · 准备起漂":"前方急左弯 · 准备起漂";}const tb=el("turboBar");if(tb){tb.value=s.turboTimer>0?1:s.turboCharge;tb.classList.toggle("t2",s.turboCharge>=.55&&s.turboCharge<.90);tb.classList.toggle("t3",s.turboCharge>=.90||s.turboPower>=70);}const sb=el("streakBadge");if(sb)sb.textContent=s.streak>1?("×"+s.streak):"";const cw=el("comboWrap"),cf=el("comboFill");if(cw&&cf){cw.classList.toggle("show",s.streak>1&&s.comboTimer>0);cf.style.width=(clamp(s.comboTimer/6,0,1)*100).toFixed(0)+"%";}const rm=el("routeMap"),rd=el("routeDot");if(rm&&rd){rm.classList.toggle("show",s.mode==='race'&&s.running&&!touring);rd.style.left=(clamp(s.distance/2160,0,1)*100).toFixed(1)+"%";}const pd=el("paceDelta");if(pd&&s.time>paceUntil)pd.className="";const rt=el("raceTimer");if(rt){rt.style.display=s.mode==='race'?'inline':'none';if(s.mode==='race'){rt.textContent=s.timeLeft.toFixed(1)+"s";rt.classList.toggle("low",s.timeLeft<8);}}const rb=el("raceBar");if(rb)rb.value=clamp(s.distance/2160,0,1);const bp=el("bountyPill");if(bp){bp.classList.toggle("show",s.running&&!touring);bp.textContent="悬赏 · "+activeBounty.label+" ("+activeBounty.cur+"/"+activeBounty.goal+")";}const wb=el("windBanner");if(wb){wb.classList.toggle("show",s.windDir!==0);if(s.windDir!==0)wb.textContent=s.windDir>0?"左侧强阵风 · 反打方向稳住":"右侧强阵风 · 反打方向稳住";}const cb=el("cwwBtn");if(cb)cb.classList.toggle("show",s.running&&!touring&&s.cwwWindow>0);const dv=el("dangerVignette");if(dv){dv.classList.toggle("hit",s.hitFlash>.15);dv.classList.toggle("fever",s.feverTimer>0&&s.hitFlash<=.15);}const db=el("deliverBtn");if(db){db.classList.toggle("show",inDeliv);if(inDeliv)db.textContent=(depRem>=4&&depRem<=36)?"精准抛投 +5s [J]":"抛投邮包 +3s [J]";}const chEl=el("chapterLabel");const chD=mod(s.distance,2160),chIdxNow=chD<620?0:chD<1300?1:2;if(chEl)chEl.textContent=chIdxNow===0?"风车谷":chIdxNow===1?"云岚古道":"布里吉斯湾";syncChapterTheme(chIdxNow,!reset);const cbBan=el("chapterBanner");if(cbBan&&s.time>bannerUntil)cbBan.classList.remove("show");el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
+if(s.time-hudTime>.08||reset){const kmh=Math.round(s.speed*3.6);el("v").textContent=kmh;const gb=el("gearBadge");if(gb)gb.textContent=kmh>=235?"MAX":kmh>=185?"G5":kmh>=140?"G4":kmh>=95?"G3":kmh>=55?"G2":"G1";const rTicks=el("rpmTicks");if(rTicks){const lit=Math.round(clamp(kmh/275,0,1)*12);const cs=rTicks.children;for(let i=0;i<cs.length;i++){cs[i].className='rpmTick'+(i<lit?(i>=10?' red':i>=8?' hi':' on'):'');}}el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent=s.points+" 分 · 邮包 "+s.delivered+(s.feverTimer>0?" · 狂热×2":"");const paceOn=s.time<=paceUntil;const windOn=!paceOn&&s.windDir!==0;const sharp=!paceOn&&!windOn&&s.running&&!touring&&s.speed>26&&Math.abs(s.aheadCurv)>.0052;const cc=el("cornerCue");if(cc){cc.classList.toggle("show",sharp);if(sharp)cc.textContent=s.aheadCurv>0?"前方急右弯 · 准备起漂":"前方急左弯 · 准备起漂";}const tb=el("turboBar");if(tb){tb.value=s.turboTimer>0?1:s.turboCharge;tb.classList.toggle("t2",s.turboCharge>=.55&&s.turboCharge<.90);tb.classList.toggle("t3",s.turboCharge>=.90||s.turboPower>=70);}const sb=el("streakBadge");if(sb)sb.textContent=s.streak>1?("×"+s.streak):"";const cw=el("comboWrap"),cf=el("comboFill");if(cw&&cf){cw.classList.toggle("show",s.streak>1&&s.comboTimer>0);cf.style.width=(clamp(s.comboTimer/6,0,1)*100).toFixed(0)+"%";}const rm=el("routeMap"),rd=el("routeDot");if(rm&&rd){rm.classList.toggle("show",s.mode==='race'&&s.running&&!touring);rd.style.left=(clamp(s.distance/2160,0,1)*100).toFixed(1)+"%";}const pd=el("paceDelta");if(pd&&!paceOn)pd.className="";const rt=el("raceTimer");if(rt){rt.style.display=s.mode==='race'?'inline':'none';if(s.mode==='race'){rt.textContent=s.timeLeft.toFixed(1)+"s";rt.classList.toggle("low",s.timeLeft<8);}}const rb=el("raceBar");if(rb)rb.value=clamp(s.distance/2160,0,1);const bp=el("bountyPill");if(bp){bp.classList.toggle("show",s.running&&!touring);bp.textContent="悬赏 · "+activeBounty.label+" ("+activeBounty.cur+"/"+activeBounty.goal+")";}const wb=el("windBanner");if(wb){wb.classList.toggle("show",windOn);if(windOn)wb.textContent=s.windDir>0?"左侧强阵风 · 反打方向稳住":"右侧强阵风 · 反打方向稳住";}const cb=el("cwwBtn");if(cb)cb.classList.toggle("show",s.running&&!touring&&s.cwwWindow>0);const dv=el("dangerVignette");if(dv){dv.classList.toggle("hit",s.hitFlash>.15);dv.classList.toggle("fever",s.feverTimer>0&&s.hitFlash<=.15);}const db=el("deliverBtn");if(db){db.classList.toggle("show",inDeliv);if(inDeliv)db.textContent=(depRem>=4&&depRem<=36)?"精准抛投 +5s [J]":"抛投邮包 +3s [J]";}const chEl=el("chapterLabel");const chD=mod(s.distance,2160),chIdxNow=chD<620?0:chD<1300?1:2;if(chEl)chEl.textContent=chIdxNow===0?"风车谷":chIdxNow===1?"云岚古道":"布里吉斯湾";syncChapterTheme(chIdxNow,!reset);const cbBan=el("chapterBanner");if(cbBan&&s.time>bannerUntil)cbBan.classList.remove("show");el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
 function frame(now){if(!state.running)return;let dt=Math.min((now-last)/1000,.2);last=now;avgDt=avgDt*.92+dt*.08;drsCool-=dt;if(drsCool<=0&&qualityMode!=='high'){if(avgDt>.024&&dynScale>.76){dynScale=Math.max(.75,+(dynScale-.08).toFixed(2));resize();drsCool=2.2;}else if(avgDt<.0172&&dynScale<1){dynScale=Math.min(1,+(dynScale+.06).toFixed(2));resize();drsCool=3.0;}}update(dt);draw(dt);raf=requestAnimationFrame(frame);}
 applyLivery(career.livery);resize();draw(0,true);el("go").textContent="出发";el("go").disabled=false;addEventListener("resize",()=>{resize();draw(0,true);});
 // QA_HOOK
