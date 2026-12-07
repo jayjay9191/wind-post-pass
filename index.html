@@ -3231,6 +3231,70 @@ const landRing=new T.Mesh(new T.RingGeometry(.45,.95,28).rotateX(-Math.PI/2),lan
 const parcelTrailMat=new T.MeshBasicMaterial({color:'#ffdc7a',transparent:true,opacity:.58,blending:T.AdditiveBlending,depthWrite:false});
 const parcelTrail=new T.InstancedMesh(new T.SphereGeometry(.09,6,6),parcelTrailMat,10);parcelTrail.frustumCulled=false;parcelTrail.visible=false;scene.add(parcelTrail);
 
+// 6.11) 3-World Hero Roadside Signature Architecture (zero extra shadow cost, IGN distant fade!)
+// Ch1: Alpine Timber Lantern Waypost | Ch2: Vermilion Shrine Torii | Ch3: Icelandic Chiral Crystal Spire
+const ch1WaypostGeo=mergeSimple([
+ [cyl,0,1.65,0,.11,3.3,.11,'#5e422b'],
+ [box,0,.22,0,.42,.44,.42,'#828078'],
+ [box,.42,3.02,0,.95,.11,.11,'#4d3522'],
+ [box,.28,2.78,0,.48,.09,.09,'#4d3522'],
+ [new T.ConeGeometry(.28,.22,4),.82,2.82,0,1,1,1,'#3e5c54'],
+ [box,.82,2.54,0,.26,.34,.26,'#ffe196'],
+ [box,.82,2.34,0,.30,.05,.30,'#3e5c54']
+]);
+const ch1WaypostMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,emissive:'#ffba54',emissiveIntensity:1.15});
+ch1WaypostMat.onBeforeCompile=shader=>{
+ shader.vertexShader='varying vec3 wpP;varying float wpA;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>','#include <begin_vertex>\n wpP=position;')
+  .replace('#include <project_vertex>','#include <project_vertex>\n wpA=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='varying vec3 wpP;varying float wpA;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+   if(wpA>135.){float cov=1.-smoothstep(135.,175.,wpA);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=step(2.36,wpP.y)*step(wpP.y,2.72)*step(.66,wpP.x);');
+};
+ch1WaypostMat.customProgramCacheKey=()=>'hero-ch1-waypost-v1';
+const ch1Wayposts=new T.InstancedMesh(ch1WaypostGeo,ch1WaypostMat,8);ch1Wayposts.frustumCulled=false;ch1Wayposts.receiveShadow=true;strip.add(ch1Wayposts);
+
+const ch2RoadToriiGeo=mergeSimple([
+ [cyl,-1.55,2.2,0,.17,4.4,.17,'#c43828'],[cyl,1.55,2.2,0,.17,4.4,.17,'#c43828'],
+ [cyl,-1.55,.26,0,.24,.52,.24,'#262422'],[cyl,1.55,.26,0,.24,.52,.24,'#262422'],
+ [box,0,3.62,0,3.95,.22,.22,'#c43828'],
+ [box,0,4.28,0,4.55,.28,.34,'#c43828'],
+ [box,0,4.48,0,4.78,.14,.38,'#262220'],
+ [box,0,3.96,0,.38,.52,.26,'#1e1b18'],
+ [box,0,3.96,.14,.24,.34,.04,'#e8bf68']
+]);
+const ch2RoadToriiMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.06});
+ch2RoadToriiMat.onBeforeCompile=shader=>{
+ shader.vertexShader='varying float trA;\n'+shader.vertexShader
+  .replace('#include <project_vertex>','#include <project_vertex>\n trA=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='varying float trA;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+   if(trA>135.){float cov=1.-smoothstep(135.,175.,trA);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`);
+};
+ch2RoadToriiMat.customProgramCacheKey=()=>'hero-ch2-torii-v1';
+const ch2RoadToriis=new T.InstancedMesh(ch2RoadToriiGeo,ch2RoadToriiMat,8);ch2RoadToriis.frustumCulled=false;ch2RoadToriis.receiveShadow=true;strip.add(ch2RoadToriis);
+
+const ch3SpireGeo=mergeSimple([
+ [new T.DodecahedronGeometry(.62,0),0,.38,0,1.25,.78,1.15,'#232a30'],
+ [new T.ConeGeometry(.24,2.35,5),0,1.45,0,1,1,1,'#e6b648'],
+ [new T.ConeGeometry(.16,1.65,5),.38,1.02,.18,1,1,1,'#4ce8ff'],
+ [new T.ConeGeometry(.14,1.42,5),-.34,.92,-.14,1,1,1,'#ffd86e']
+]);
+const ch3SpireMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.24,metalness:.62,emissive:'#4ad8ff',emissiveIntensity:.85});
+ch3SpireMat.onBeforeCompile=shader=>{
+ shader.uniforms.uTime=grassClock;
+ shader.vertexShader='varying float crY,crA;\n'+shader.vertexShader
+  .replace('#include <begin_vertex>','#include <begin_vertex>\n crY=position.y;')
+  .replace('#include <project_vertex>','#include <project_vertex>\n crA=-(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z;');
+ shader.fragmentShader='uniform float uTime;varying float crY,crA;\n'+shader.fragmentShader
+  .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+   if(crA>135.){float cov=1.-smoothstep(135.,175.,crA);if(smoothstep(.0,.45,cov)<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`)
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=smoothstep(.55,1.2,crY)*(.72+.28*sin(uTime*3.2+crY*2.1));');
+};
+ch3SpireMat.customProgramCacheKey=()=>'hero-ch3-spire-v1';
+const ch3Spires=new T.InstancedMesh(ch3SpireGeo,ch3SpireMat,8);ch3Spires.frustumCulled=false;ch3Spires.receiveShadow=true;strip.add(ch3Spires);
+
 function stockGameplayProps(origin){
  let rCnt=0,wCnt=0,hCnt=0,cCnt=0;
  activeChimes.length=0;
@@ -3286,6 +3350,29 @@ function stockGameplayProps(origin){
   mailBeaconMesh.position.set(bx,by+3.4,origin-depotS);
   mailBeaconMesh.visible=true;
  }else{mailBeaconMesh.visible=false;}
+ // Populate 3-World Hero Roadside Signature Architecture (Ch1 Lantern Wayposts / Ch2 Shrine Toriis / Ch3 Chiral Spires)!
+ let wpCnt=0,trCnt=0,crCnt=0;
+ const archStart=Math.max(4,Math.floor((origin-10)/44));
+ for(let aIdx=archStart;aIdx*44<origin+180;aIdx++){
+  const as=aIdx*44;
+  if(Math.abs(mod(as-169+246,492)-246)<24)continue;
+  if(Math.abs(mod(as-63+133,266)-133)<22)continue;
+  const chD=mod(as,2160),side=(aIdx%2===0)?1:-1,yaw=-Math.atan(slope(as));
+  if(chD<620&&wpCnt<8){
+   const wx=center(as)+side*5.2,wy=surface(wx,as);
+   put(ch1Wayposts,wpCnt++,wx,wy-.04,origin-as,1,1,1,0,yaw+(side>0?Math.PI:0),0);
+  }else if(chD>=620&&chD<1300&&trCnt<8){
+   const tx=center(as)+side*6.8,ty=surface(tx,as);
+   put(ch2RoadToriis,trCnt++,tx,ty-.05,origin-as,1,1,1,0,yaw+side*.42,0);
+  }else if(chD>=1300&&crCnt<8){
+   const cx=center(as)+side*5.8,cy=surface(cx,as);
+   const sc=.9+hash(aIdx*31)*.45;
+   put(ch3Spires,crCnt++,cx,cy-.05,origin-as,sc,sc,sc,0,yaw+hash(aIdx*17)*tau,0);
+  }
+ }
+ ch1Wayposts.count=wpCnt;ch1Wayposts.instanceMatrix.needsUpdate=true;
+ ch2RoadToriis.count=trCnt;ch2RoadToriis.instanceMatrix.needsUpdate=true;
+ ch3Spires.count=crCnt;ch3Spires.instanceMatrix.needsUpdate=true;
 }
 
 
@@ -7629,11 +7716,13 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
    if(duskLevel>.001)valleyShadow=mix(valleyShadow,ridgeShade(lateDepth,lateLightMatrix,local),duskLevel);
    b*=mix(vec3(1.),vec3(.55,.66,.79),valleyShadow*terrainBand*(1.-nightLevel)*(1.-stormLevel*.82));
   }
-  // Inigo Quilez Analytic Exponential Height Fog + Henyey-Greenstein Mie Forward Solar Scattering (Hillaire aerial perspective!)
+  // Dual-Lobe Henyey-Greenstein Mie Forward Solar Scattering (wide horizon wash g=.60 + tight solar corona g=.90!)
   vec3 rayDirW=normalize(mat3(eyeWorld)*view);
   float towardSun=max(0.,dot(rayDirW,sunDirection));
-  float gMie=.56;
-  float miePhase=(1.-gMie*gMie)/pow(max(1e-4,1.+gMie*gMie-2.*gMie*towardSun),1.5);
+  float g1=.60,g2=.90;
+  float mieWide=(1.-g1*g1)/pow(max(1e-4,1.+g1*g1-2.*g1*towardSun),1.5);
+  float mieTight=(1.-g2*g2)/pow(max(1e-4,1.+g2*g2-2.*g2*towardSun),1.5);
+  float miePhase=mieWide*.68+mieTight*.065;
   float goldenWarm=duskLevel+chapterMix.y*.26*(1.-nightLevel)*(1.-stormLevel);
   if(goldenWarm>.005){
    float lumaPre=dot(b,vec3(.2126,.7152,.0722));
@@ -8190,16 +8279,67 @@ const sound=(()=>{
   tone(urgent?980:720,.065,.055,'triangle',urgent?620:520,0,.003,0,.22);
  }
  let nextGrooveAt=0,grooveStep=0;
- const grooveNotes=[293.66,369.99,440.0,587.33,440.0,523.25,659.25,587.33];
+ // 3-World Adaptive Procedural Soundtrack:
+ // Ch1 = Studio Ghibli / Joe Hisaishi Felt-Piano Waltz (Dmaj9 -> Gmaj7 -> Bm7 -> A9)
+ // Ch2 = Ghost of Tsushima Hirajoshi Koto Plucks & Breathy Shakuhachi Swells
+ // Ch3 = Death Stranding / Low Roar Melancholic Analog Synth Pads & Chiral Pings
+ const ghibliProg=[[293.66,369.99,440,554.37,659.25],[196,246.94,293.66,369.99,493.88],[246.94,293.66,369.99,440,587.33],[220,277.18,329.63,440,493.88]];
+ const tsushimaProg=[[293.66,329.63,349.23,440,466.16,587.33],[220,233.08,293.66,349.23,440,523.25],[233.08,293.66,349.23,440,587.33,659.25],[220,293.66,329.63,440,523.25,587.33]];
+ const bridgesProg=[[164.81,246.94,293.66,369.99,493.88],[130.81,196,246.94,329.63,392],[110,164.81,246.94,261.63,329.63],[123.47,185,246.94,329.63,369.99]];
+ function playShakuhachi(freq,amp){
+  if(!ready||muted||!active||!ctx||!sharedNoise)return;
+  const t0=ctx.currentTime,dur=1.45;
+  tone(freq,dur,amp,'sine',freq*1.012,0,.28,-.18,.88);
+  const src=ctx.createBufferSource();src.buffer=sharedNoise;
+  const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.setValueAtTime(freq*2.0,t0);bp.Q.value=9.5;
+  const g=ctx.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(amp*.55,t0+.32);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  src.connect(bp);bp.connect(g);g.connect(reverbSend||master);src.start(t0);src.stop(t0+dur+.05);
+ }
+ function playAnalogPad(rootF,fifthF,amp){
+  if(!ready||muted||!active||!ctx)return;
+  const t0=ctx.currentTime,dur=2.4;
+  const flt=ctx.createBiquadFilter();flt.type='lowpass';flt.frequency.setValueAtTime(340,t0);flt.frequency.linearRampToValueAtTime(620,t0+1.1);flt.frequency.exponentialRampToValueAtTime(280,t0+dur);
+  const g=ctx.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(amp,t0+.55);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  flt.connect(g);g.connect(reverbSend||master);
+  for(const [f,det,tp] of [[rootF,0,'sawtooth'],[rootF*2,-6,'triangle'],[fifthF,5,'sine']]){
+   const o=ctx.createOscillator();o.type=tp;o.frequency.setValueAtTime(f,t0);o.detune.setValueAtTime(det,t0);
+   o.connect(flt);o.start(t0);o.stop(t0+dur+.05);
+  }
+ }
  function tickAdaptiveGroove(s,w){
-  if(!ready||muted||!active||!ctx||s.speed<36)return;
-  const tempo=s.feverTimer>0?.155:s.turboTimer>0?.185:.24;
+  if(!ready||muted||!active||!ctx||s.speed<12)return;
+  const chD=mod(s.distance,2160),chIdx=chD<620?0:chD<1300?1:2;
+  const fastF=s.feverTimer>0?1.35:s.turboTimer>0?1.18:clamp((s.speed-15)/42,0,1)*.32+.78;
+  const baseBeat=chIdx===2?.36:chIdx===1?.29:.26;
+  const tempo=baseBeat/fastF;
   if(s.time<nextGrooveAt)return;
   nextGrooveAt=s.time+tempo;
-  const f=grooveNotes[grooveStep%grooveNotes.length]*(s.feverTimer>0?1.25:1.0);
-  const amp=(s.feverTimer>0?.024:s.turboTimer>0?.018:.011)*(1-w.rain*.35);
-  pluck(f,.26,amp,0,((grooveStep%2)?1:-1)*.25,.42);
-  if(grooveStep%4===0&&s.speed>44)tone(f*.5,.12,amp*.9,'sine',f*.48,0,.005,0,.2);
+  const bar=Math.floor(grooveStep/8)%4,beat=grooveStep%8;
+  const energy=s.feverTimer>0?1.35:s.turboTimer>0?1.12:.85;
+  const pan=((beat%2)?1:-1)*.28;
+  if(chIdx===0){
+   // Ch1: Warm Ghibli Felt-Piano Waltz Arpeggio + Pastoral Cello Root
+   const chord=ghibliProg[bar],idx=[0,2,3,4,2,3,1,4][beat];
+   const f=chord[idx%chord.length];
+   tone(f,.92,.020*energy,'triangle',0,0,.018,pan,.72);
+   if(beat===0)tone(chord[0]*.5,1.65,.022*energy,'sine',0,0,.06,0,.62);
+   if(beat===4&&s.speed>30)pluck(f*2,.55,.011*energy,0,-pan,.80);
+  }else if(chIdx===1){
+   // Ch2: Ghost of Tsushima Hirajoshi Koto + Haunting Shakuhachi Breath
+   const scale=tsushimaProg[bar],pat=[0,3,2,5,4,2,1,3][beat];
+   const f=scale[pat%scale.length];
+   pluck(f,.72,.026*energy,0,pan,.74);
+   if(beat===0)tone(scale[0]*.5,1.2,.020*energy,'triangle',scale[0]*.49,0,.02,0,.55);
+   if(beat===3&&bar%2===0)playShakuhachi(scale[5],.019*energy);
+  }else{
+   // Ch3: Death Stranding / Low Roar Analog Pad + Crystalline Chiral Pings
+   const chord=bridgesProg[bar];
+   if(beat===0)playAnalogPad(chord[0],chord[1],.032*energy);
+   if(beat===2||beat===5||beat===7){
+    const cf=chord[[2,3,4][beat%3]]*2;
+    pluck(cf,1.1,.015*energy,0,pan*.9,.92);
+   }
+  }
   grooveStep++;
  }
 
@@ -8405,7 +8545,7 @@ const BOUNTY_POOL=[
  {type:'deliver',label:'完成 1 次驿站投递',goal:1,pts:140,sec:4.0}
 ];
 const isTouchDev=matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0;
-const state={time:0,distance:0,speed:C.cruise,lane:0,laneVel:0,steer:0,accel:0,pitchBike:0,brake:0,streak:0,maxStreak:0,comboTimer:0,roll:0,w:.25,target:.25,yaw:0,pitch:0,score:0,points:0,delivered:0,perfects:0,tricks:0,chimes:0,cwwCount:0,hits:0,feverSmashes:0,drift:0,driftSlip:0,driftTier:0,cwwWindow:0,turboCharge:0,turboTimer:0,turboPower:64,feverTimer:0,hitFlash:0,windDir:0,aheadCurv:0,onShoulder:false,jumpY:0,jumpVel:0,airSpin:0,airTrickDone:false,landSquash:0,bumpShake:0,mode:'race',diff:'std',autoGas:isTouchDev,raceTime:0,timeLeft:40,finished:false,livery:'teal',next:65,running:false,started:false};
+const state={time:0,distance:0,speed:C.cruise,lane:0,laneVel:0,steer:0,accel:0,pitchBike:0,brake:0,streak:0,maxStreak:0,comboTimer:0,roll:0,w:.25,target:.25,yaw:0,pitch:0,score:0,points:0,delivered:0,perfects:0,tricks:0,chimes:0,cwwCount:0,hits:0,feverSmashes:0,drift:0,driftSlip:0,driftTier:0,cwwWindow:0,turboCharge:0,turboTimer:0,turboPower:64,feverTimer:0,hitFlash:0,hitStop:0,suspY:0,suspVel:0,wheelie:0,windDir:0,aheadCurv:0,onShoulder:false,jumpY:0,jumpVel:0,airSpin:0,airTrickDone:false,landSquash:0,bumpShake:0,mode:'race',diff:'std',autoGas:isTouchDev,raceTime:0,timeLeft:40,finished:false,livery:'teal',next:65,running:false,started:false};
 const keys=new Set(),pointers=new Map();let pinch=0,chunkId=Infinity,last=0,raf=0,hudTime=-1,noticeUntil=0,paceUntil=0,stampKick=0,chronoWarpKick=0,lastPortalIdx=-1,wasDrifting=false,spaceDownAt=-1,tapStart=null,bountyIdx=0,lastTickSec=6;
 let activeBounty={...BOUNTY_POOL[0],cur:0};
 const skidRing=[];let skidCursor=0;
@@ -8465,6 +8605,7 @@ function triggerCWW(){
  if(!state.running||touring||state.cwwWindow<=0)return false;
  state.cwwWindow=0;state.cwwCount++;
  state.turboTimer=Math.max(state.turboTimer,2.65);state.turboPower=79;
+ state.wheelie=.14;state.hitStop=.034;state.suspVel-=1.8;
  chronoWarpKick=Math.max(chronoWarpKick,.72);stampKick=1.0;
  const g=addPoints(65,'超级双喷');addTime(1.5);state.streak++;checkFever();
  if(sound.cwwBoost)sound.cwwBoost();
@@ -8714,7 +8855,9 @@ canvas.onpointermove=e=>{let p=pointers.get(e.pointerId);if(!p)return;let dx=e.c
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(tapStart&&pointers.size===1&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<9&&performance.now()-tapStart.t<260){const rem=nextDepotDist()-state.distance;if(rem>=-10&&rem<=58)throwParcel();}tapStart=null;pointers.delete(e.pointerId);pinch=gap();};
 for(const b of document.querySelectorAll("[data-key]")){b.onpointerdown=e=>{if(touring||!state.running)return;b.setPointerCapture(e.pointerId);if(b.dataset.key===" "&&state.jumpY>.42)triggerAirTrick();keys.add(b.dataset.key);};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.key);}
 document.body.classList.toggle("touch",matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0);
-function update(dt){const s=state;let dir=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"));
+function update(dt){const s=state;
+if(s.hitStop>0){s.hitStop=Math.max(0,s.hitStop-dt);s.bumpShake*=Math.exp(-4*dt);return;}
+let dir=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"));
 const braking=keys.has("s")||keys.has("arrowdown"),sprint=keys.has("shift"),gas=keys.has("w")||keys.has("arrowup");
 const driftHeld=!touring&&keys.has(" ")&&s.jumpY<=.06&&!braking;
 if(driftHeld){
@@ -8793,14 +8936,19 @@ if(s.jumpY>0||s.jumpVel>0){
  s.jumpY+=s.jumpVel*dt;
  if(s.jumpY<=0){
   const trickLand=s.airTrickDone;
-  s.jumpY=0;s.jumpVel=0;s.airSpin=0;s.airTrickDone=false;s.landSquash=1.0;
-  if(trickLand)triggerTurbo(1.65,"完美落地喷射",69);
+  s.jumpY=0;s.jumpVel=0;s.airSpin=0;s.airTrickDone=false;s.landSquash=1.0;s.suspVel-=4.6;
+  if(trickLand){s.wheelie=.12;triggerTurbo(1.65,"完美落地喷射",69);}
   else s.turboTimer=Math.max(s.turboTimer,.75);
   stampKick=Math.max(stampKick,.68);
   triggerStampBurst();
   if(sound.jump)sound.jump(true);
  }
 }
+// Forza-style 2-wheel spring-damper suspension + brake fork-dive + CWW wheelie lift!
+const roadBump=(s.jumpY<=.04&&s.speed>10)?Math.sin(s.distance*1.9)*Math.cos(s.distance*.73)*(s.onShoulder?3.4:.55):0;
+s.suspVel+=(-78*s.suspY-10.2*s.suspVel+roadBump)*dt;
+s.suspY=clamp(s.suspY+s.suspVel*dt,-.11,.09);
+s.wheelie*=Math.exp(-4.2*dt);
 s.landSquash*=Math.exp(-9.5*dt);
 s.bumpShake*=Math.exp(-8.0*dt);
 stampKick*=Math.exp(-5.5*dt);
@@ -8845,11 +8993,11 @@ if(!touring&&tourExit<0){
      const g=addPoints(25,'凌空飞越');addTime(1.0);showToast("凌空飞越路障 · +"+g,1.2);
     }else if(minLat<.95){
      if(s.feverTimer>0){
-      s.feverSmashes++;
+      s.feverSmashes++;s.hitStop=.032;s.suspVel-=2.4;
       const g=addPoints(40,'狂热碾碎');s.bumpShake=.45;triggerStampBurst();if(sound.windRing)sound.windRing(false);
       showToast("狂热撞碎路障 · +"+g,1.1);
      }else{
-      const pen=curDiff().hitPen;s.hits++;
+      const pen=curDiff().hitPen;s.hits++;s.hitStop=.040;s.suspVel-=3.6;
       s.speed=Math.max(C.slow,s.speed*.66);s.bumpShake=1.15;s.hitFlash=1.0;s.streak=0;s.comboTimer=0;s.turboTimer=0;s.cwwWindow=0;
       if(s.mode==='race')s.timeLeft=Math.max(0,s.timeLeft-pen);
       if(sound.hazardBump)sound.hazardBump();
@@ -8897,8 +9045,8 @@ function sealLane(){return (Math.floor((state.next-65)/72)%2===0?-1:1)*1.65;}
 function shift(now,prev,val,reset){dustU[prev].value=reset?val:dustU[now].value;dustU[now].value=val;}
 function draw(dt,reset=false){const s=state,c=Math.floor(s.distance/20);if(c!==chunkId){restock(c);chunkId=c;}strip.position.z=mod(s.distance,20);showWaypoints(strip.position.z);
 // 2160 m 3-Chapter Grand Tour: (1) Windmill & Gothic Citadel -> (2) Roman Stone Aqueduct & Pine Campanile -> (3) Cliff Lighthouse & Turquoise Lake Village.
-bike.position.set(center(s.distance)+s.lane,.035+(reset?0:(s.jumpY-s.landSquash*.065)),0);
-const airPitch=reset?0:clamp(s.jumpVel*.024,-.16,.26);
+bike.position.set(center(s.distance)+s.lane,.035+(reset?0:(s.jumpY+s.suspY-s.landSquash*.055)),0);
+const airPitch=reset?0:clamp(s.jumpVel*.024+s.wheelie+s.pitchBike-s.brake*.048,-.16,.28);
 bike.rotation.set(airPitch,-Math.atan(slope(s.distance))-(reset?0:((s.laneVel||0)*.022+s.driftSlip+s.airSpin)),s.roll,"YXZ");
 // Sync Twin Cyan-Gold Turbo Afterburner Flames, Rear-Tire 3-Tier Drift Sparks, Flying Express Mail Parcel & Depot Beacon!
 turboFlames.visible=!reset&&s.turboTimer>.02;
