@@ -1,7 +1,8 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1e3138"><meta name="description" content="驾驭复古高山邮差摩托，穿梭风车谷、云岚古道与布里吉斯湾。"><meta property="og:title" content="云端关隘 · 风邮线"><meta property="og:description" content="手绘风格 3D 高山摩托邮差骑行网页游戏，电脑与手机浏览器即点即玩。"><meta property="og:type" content="website"><title>云端关隘 · 风邮线</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%2320363b'/%3E%3Crect x='11' y='19' width='42' height='26' rx='2' fill='%23f3e6cb' stroke='%23c8a45d' stroke-width='2.5'/%3E%3Cpath d='M13 21l19 15 19-15' fill='none' stroke='%23b9432e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"><style>
 *{box-sizing:border-box}
 body{margin:0;background:#1b2c32;color:#f6efe0;font:14px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
-canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;opacity:0;transition:opacity .48s ease-out}
+canvas.ready{opacity:1}
 button{font:inherit;color:inherit;background:transparent;border:1px solid rgba(244,232,204,.24);border-radius:1px;padding:6px 12px;cursor:pointer;touch-action:none;transition:background .18s,border-color .18s,color .18s,opacity .18s,transform .12s}
 button:hover{border-color:rgba(244,232,204,.65);background:rgba(244,232,204,.07)}
 button:active{transform:translateY(1px)}
@@ -19,6 +20,7 @@ body.ch3{--accent:#4ce8ff;--accent2:#f2a638;--ink:#e4f7ff;--hudBg:rgba(10,20,28,
 #dangerVignette{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgba(196,42,28,0);transition:box-shadow .2s}
 #dangerVignette.hit{box-shadow:inset 0 0 115px rgba(196,42,28,.75)}
 #dangerVignette.fever{box-shadow:inset 0 0 80px rgba(232,182,78,.38)}
+#dangerVignette.sonic{box-shadow:inset 0 0 92px rgba(96,226,255,.32)}
 
 /* Bottom-Right Chameleon Speed & RPM Cluster */
 #meters{position:absolute;right:max(28px,env(safe-area-inset-right));bottom:24px;text-align:right;font-variant-numeric:tabular-nums;min-width:168px;padding:6px 10px;transition:all .45s}
@@ -236,7 +238,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE. -->
-<link rel="modulepreload" href="./assets/three.mjs"><script>window.__preFetch=(()=>{const list=["./assets/citadel.mesh.gz","./assets/meadow.webp","./assets/grass-floor.webp","./assets/earth.webp","./assets/oak.webp","./assets/lime.webp","./assets/tile.webp","./assets/peaks.webp","./assets/noon-sky.webp","./assets/sunset-sky.webp","./assets/cliff-diff.webp","./assets/cliff-nor.webp","./assets/road-nor.webp","./assets/road-rough.webp","./assets/bark-diff.webp","./assets/bark-nor.webp","./assets/roof-nor.webp","./assets/bridge-Diffuse.webp","./assets/bridge-nor_gl.webp","./assets/bridge-Rough.webp"];let done=0;const map=new Map();const upd=()=>{const g=document.getElementById("go");if(g&&g.disabled)g.textContent=done>=list.length?"渲染山谷…":("载入资源 "+done+"/"+list.length+"…");};const grab=(u,n)=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob();}).catch(()=>n>0?new Promise(r=>setTimeout(r,450)).then(()=>grab(u,n-1)):fetch(u).then(r=>r.blob()));for(const u of list){map.set(u,grab(u,2).then(b=>{done++;upd();return b;}));}return map;})();</script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three-local":"./assets/three.mjs"}}</script></head><body><canvas id="world" aria-label="山道摩托骑行"></canvas><div id="hud" hidden><div id="dangerVignette"></div><div id="floatLayer"></div><div id="topLeft"><div class="statRow"><span id="km">0.00 km</span><span id="score">0 分</span><span id="raceTimer">40.0s</span></div><div id="routeMap"><div class="routeTrack"><div class="routeSeg" style="left:0;width:29%;background:#6eb888"></div><div class="routeSeg" style="left:29%;width:31%;background:#cf6a42"></div><div class="routeSeg" style="left:60%;width:40%;background:#5fb7c9"></div><div class="routeMark" style="left:29%"></div><div class="routeMark" style="left:60%"></div><div id="routeDot"></div></div></div><div id="bountyPill"></div><div id="raceRow"><meter id="raceBar" min="0" max="1" value="0"></meter></div></div><div id="meters"><div class="speedLine"><b id="v">94</b><div class="speedSub"><span class="dialUnit">KM/H</span><span id="gearBadge">G3</span></div></div><div class="rpmTicks" id="rpmTicks"><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span></div><div id="turboRow"><span id="streakBadge"></span><meter id="turboBar" min="0" max="1" value="0"></meter></div><div id="comboWrap"><span>连击</span><div id="comboBar"><div id="comboFill"></div></div></div></div><div id="windBanner"></div><div id="cornerCue"></div><div id="paceDelta"></div><div id="chapterBanner"><span class="chSub" id="chBannerSub">WINDMILL VALLEY</span><div class="chMain" id="chBannerMain">风车谷</div><div class="chRule"></div></div><div id="stage"><span id="chapterLabel" role="button" tabindex="0" title="点击或按 1/2/3 切换三世界">风车谷</span><span id="weatherLabel" role="button" tabindex="0" title="点击或按 T 切换天气">白天</span><button id="mute" aria-label="声音开关" aria-pressed="false" title="静音 (M)"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button><button id="tour" aria-pressed="false">观景</button><button id="fs" aria-label="全屏切换" title="全屏 (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="pause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></div><div id="lens">广角 <meter id="gauge" min="0" max="1" value=".25"></meter></div><div id="keyLegend"><span class="klItem" id="klSteer"><span class="kbd">A</span><span class="kbd">D</span>转向</span><span class="klItem" id="klSpace"><span class="kbd">空格</span>漂移·双喷·特技</span><span class="klItem" id="klThrow"><span class="kbd">J</span>抛投</span><span class="klItem" id="klGas"><span class="kbd">W</span>提速</span></div><button id="cwwBtn" aria-label="CWW超级双喷">再按 空格 / Shift 接双喷</button><button id="deliverBtn" aria-label="抛投邮包">抛投邮包 [J]</button><div id="startCount"><div id="countNum">3</div><span id="countHint">启程瞬间按住 W 触发完美起步喷射 · 空格跳过</span></div><div id="tutorCard"><div class="tutorTop"><div class="tutorMeta"><span id="tutorStepTag">风邮驾校 1 / 5</span><div class="tutorDots" id="tutorDots"><span class="tutorDot cur"></span><span class="tutorDot"></span><span class="tutorDot"></span><span class="tutorDot"></span><span class="tutorDot"></span></div></div><button id="tutorSkip" title="直接进入正式竞速">跳过教学 [Tab]</button></div><div id="tutorTitle">拧动油门与压弯过弯</div><p id="tutorDesc"></p><div class="tutorBar"><div id="tutorFill"></div></div><div id="tutorDoneRow"><button id="tutorGoRace">立即开赛 2.16km [回车]</button><button id="tutorGoFree">继续自由骑行</button></div></div><div id="guideCue"></div><div id="toast" role="status"></div><div id="pad"><button data-key="a" aria-label="左转">左</button><button data-key=" " aria-label="漂移">漂移</button><button id="padCww" aria-label="双喷">双喷</button><button id="padThrow" aria-label="抛投">抛投</button><button data-key="d" aria-label="右转">右</button></div></div><section id="finishModal" aria-label="风邮结算战报"><div class="finishCard"><small>风邮线 · 2.16 KM 邮戳战报</small><div id="finishRank" class="rankBadge">S</div><div id="finishTitle" style="font:700 17px Georgia,serif;letter-spacing:.12em;color:#fbf2dd">传奇风邮使</div><div id="finishUnlock"></div><div class="statGrid"><div>总积分<b id="fPoints">0</b></div><div>完赛用时<b id="fTime">00:00</b></div><div>最高连击<b id="fStreak">×0</b></div><div>精准投递<b id="fMail">0</b></div><div>特技 / 双喷<b id="fTricks">0</b></div><div>金铃收集<b id="fChimes">0</b></div></div><div class="letterBox" id="finishLetter" style="display:none"><div class="letterHead"><span id="fLetterTitle"></span><span id="fLetterWorld"></span></div><p class="letterBody" id="fLetterBody"></p></div><div class="badgeStrip" id="finishBadges" style="justify-content:center"></div><div class="finishActs"><button id="btnRetry" style="background:#c2442f;color:#fcf5e6;border-color:#e69c84;font-weight:700;padding:8px 22px">再来一局</button><button id="btnToFree">自由巡游</button></div></div></section><section id="panel"><article class="editorial"><div class="crestRow"><svg class="crestSvg" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12"/><path d="M7 10h14v9H7zM7 10l7 5.5L21 10"/></svg><span class="kicker">风邮线 / 高山三世界</span></div><h1 id="heading">云端关隘</h1><div class="rule"></div><div class="tabBar"><button class="tabBtn active" id="tabPlay">启程</button><button class="tabBtn" id="tabGarage">车库与设置</button><button class="tabBtn" id="tabLetters">信笺 0/9</button></div><div class="tabPane show" id="panePlay"><p class="lead">穿越风车谷、云岚古道与布里吉斯湾。在弯道离心力与山风中甩尾起漂、衔接双喷并完成限时派件。</p><div class="optGroup"><div class="optLine"><span class="optTag">模式</span><button class="pillBtn" id="modeTutor">新手教学</button><button class="pillBtn active" id="modeRace">限时竞速 2.16km</button><button class="pillBtn" id="modeFree">自由巡游</button></div><div class="optLine"><span class="optTag">难度</span><button class="pillBtn active" id="diffStd">标准</button><button class="pillBtn" id="diffMas">狂飙</button><button class="pillBtn" id="diffHell">地狱</button></div></div><p class="keys"><span class="desktop">默认自动巡航，只需三键轻松上手：<b>A / D</b> 压弯转向 · <b>空格</b> 长按漂移 / 松开再点双喷 / 空中特技<br><b>J / 左键</b> 靠近金色驿站抛投邮包 · <b>W / S</b> 额外提速与刹车 · <b>1/2/3</b> 切世界</span><span class="mobile">左右转向，长按「漂移」松开点「双喷」，靠近驿站按「抛投」。</span></p></div><div class="tabPane" id="paneGarage"><div class="optGroup"><div class="optLine"><span class="optTag">油门</span><button class="pillBtn active" id="gasModeBtn">手动油门</button><span class="optTag" style="margin-left:8px">画质</span><button class="pillBtn" id="qLow">流畅</button><button class="pillBtn active" id="qMid">均衡</button><button class="pillBtn" id="qHigh">电影</button></div><div class="optLine"><span class="optTag">涂装</span><div id="liveryRow" style="display:flex;flex-wrap:wrap;gap:6px"></div></div></div><div class="badgeStrip" id="badgeStrip"></div><div class="recLine" id="recLine"></div></div><div class="tabPane" id="paneLetters"><div class="letterList" id="letterList"></div></div><div class="ctaRow"><button id="go" disabled>载入山谷…</button><span id="msg" role="status"></span></div></article></section><script type="module">
+<link rel="modulepreload" href="./assets/three.mjs"><script>window.__preFetch=(()=>{const list=["./assets/citadel.mesh.gz","./assets/meadow.webp","./assets/grass-floor.webp","./assets/earth.webp","./assets/oak.webp","./assets/lime.webp","./assets/tile.webp","./assets/peaks.webp","./assets/noon-sky.webp","./assets/sunset-sky.webp","./assets/cliff-diff.webp","./assets/cliff-nor.webp","./assets/road-nor.webp","./assets/road-rough.webp","./assets/bark-diff.webp","./assets/bark-nor.webp","./assets/roof-nor.webp","./assets/bridge-Diffuse.webp","./assets/bridge-nor_gl.webp","./assets/bridge-Rough.webp"];let done=0;const map=new Map();const upd=()=>{const g=document.getElementById("go");if(g&&g.disabled)g.textContent=done>=list.length?"渲染山谷…":("载入资源 "+done+"/"+list.length+"…");};const grab=(u,n)=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob();}).catch(()=>n>0?new Promise(r=>setTimeout(r,450)).then(()=>grab(u,n-1)):fetch(u).then(r=>r.blob()));for(const u of list){map.set(u,grab(u,2).then(b=>{done++;upd();return b;}));}return map;})();</script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three-local":"./assets/three.mjs"}}</script></head><body><canvas id="world" aria-label="山道摩托骑行"></canvas><div id="hud" hidden><div id="dangerVignette"></div><div id="floatLayer"></div><div id="topLeft"><div class="statRow"><span id="km">0.00 km</span><span id="score">0 分</span><span id="raceTimer">40.0s</span></div><div id="routeMap"><div class="routeTrack"><div class="routeSeg" style="left:0;width:29%;background:#6eb888"></div><div class="routeSeg" style="left:29%;width:31%;background:#cf6a42"></div><div class="routeSeg" style="left:60%;width:40%;background:#5fb7c9"></div><div class="routeMark" style="left:29%"></div><div class="routeMark" style="left:60%"></div><div id="routeDot"></div></div></div><div id="bountyPill"></div><div id="raceRow"><meter id="raceBar" min="0" max="1" value="0"></meter></div></div><div id="meters"><div class="speedLine"><b id="v">94</b><div class="speedSub"><span class="dialUnit">KM/H</span><span id="gearBadge">G3</span></div></div><div class="rpmTicks" id="rpmTicks"><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span><span class="rpmTick"></span></div><div id="turboRow"><span id="streakBadge"></span><meter id="turboBar" min="0" max="1" value="0"></meter></div><div id="comboWrap"><span>连击</span><div id="comboBar"><div id="comboFill"></div></div></div></div><div id="windBanner"></div><div id="cornerCue"></div><div id="paceDelta"></div><div id="chapterBanner"><span class="chSub" id="chBannerSub">WINDMILL VALLEY</span><div class="chMain" id="chBannerMain">风车谷</div><div class="chRule"></div></div><div id="stage"><span id="chapterLabel" role="button" tabindex="0" title="点击或按 1/2/3 切换三世界">风车谷</span><span id="weatherLabel" role="button" tabindex="0" title="点击或按 T 切换天气">白天</span><button id="mute" aria-label="声音开关" aria-pressed="false" title="静音 (M)"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button><button id="tour" aria-pressed="false">观景</button><button id="fs" aria-label="全屏切换" title="全屏 (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="pause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></div><div id="lens">广角 <meter id="gauge" min="0" max="1" value=".25"></meter></div><div id="keyLegend"><span class="klItem" id="klSteer"><span class="kbd">A</span><span class="kbd">D</span>转向</span><span class="klItem" id="klSpace"><span class="kbd">空格</span>漂移·双喷·特技</span><span class="klItem" id="klThrow"><span class="kbd">J</span>抛投</span><span class="klItem" id="klGas"><span class="kbd">W</span>提速</span></div><button id="cwwBtn" aria-label="CWW超级双喷">再按 空格 / Shift 接双喷</button><button id="deliverBtn" aria-label="抛投邮包">抛投邮包 [J]</button><div id="startCount"><div id="countNum">3</div><span id="countHint">启程瞬间按住 W 触发完美起步喷射 · 空格跳过</span></div><div id="tutorCard"><div class="tutorTop"><div class="tutorMeta"><span id="tutorStepTag">风邮驾校 1 / 5</span><div class="tutorDots" id="tutorDots"><span class="tutorDot cur"></span><span class="tutorDot"></span><span class="tutorDot"></span><span class="tutorDot"></span><span class="tutorDot"></span></div></div><button id="tutorSkip" title="直接进入正式竞速">跳过教学 [Tab]</button></div><div id="tutorTitle">拧动油门与压弯过弯</div><p id="tutorDesc"></p><div class="tutorBar"><div id="tutorFill"></div></div><div id="tutorDoneRow"><button id="tutorGoRace">立即开赛 2.16km [回车]</button><button id="tutorGoFree">继续自由骑行</button></div></div><div id="guideCue"></div><div id="toast" role="status"></div><div id="pad"><button data-key="a" aria-label="左转">左</button><button data-key=" " aria-label="漂移">漂移</button><button id="padCww" aria-label="双喷">双喷</button><button id="padThrow" aria-label="抛投">抛投</button><button data-key="d" aria-label="右转">右</button></div></div><section id="finishModal" aria-label="风邮结算战报"><div class="finishCard"><small>风邮线 · 2.16 KM 邮戳战报</small><div id="finishRank" class="rankBadge">S</div><div id="finishTitle" style="font:700 17px Georgia,serif;letter-spacing:.12em;color:#fbf2dd">传奇风邮使</div><div id="finishUnlock"></div><div class="statGrid"><div>总积分<b id="fPoints">0</b></div><div>完赛用时<b id="fTime">00:00</b></div><div>最高连击<b id="fStreak">×0</b></div><div>精准投递<b id="fMail">0</b></div><div>特技 / 双喷<b id="fTricks">0</b></div><div>最高极速<b id="fTopKmh">0 KM/H</b></div></div><div class="letterBox" id="finishLetter" style="display:none"><div class="letterHead"><span id="fLetterTitle"></span><span id="fLetterWorld"></span></div><p class="letterBody" id="fLetterBody"></p></div><div class="badgeStrip" id="finishBadges" style="justify-content:center"></div><div class="finishActs"><button id="btnRetry" style="background:#c2442f;color:#fcf5e6;border-color:#e69c84;font-weight:700;padding:8px 22px">再来一局</button><button id="btnToFree">自由巡游</button></div></div></section><section id="panel"><article class="editorial"><div class="crestRow"><svg class="crestSvg" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12"/><path d="M7 10h14v9H7zM7 10l7 5.5L21 10"/></svg><span class="kicker">风邮线 / 高山三世界</span></div><h1 id="heading">云端关隘</h1><div class="rule"></div><div class="tabBar"><button class="tabBtn active" id="tabPlay">启程</button><button class="tabBtn" id="tabGarage">车库与设置</button><button class="tabBtn" id="tabLetters">信笺 0/9</button></div><div class="tabPane show" id="panePlay"><p class="lead">穿越风车谷、云岚古道与布里吉斯湾。在弯道离心力与山风中甩尾起漂、衔接双喷并完成限时派件。</p><div class="optGroup"><div class="optLine"><span class="optTag">模式</span><button class="pillBtn" id="modeTutor">新手教学</button><button class="pillBtn active" id="modeRace">限时竞速 2.16km</button><button class="pillBtn" id="modeFree">自由巡游</button></div><div class="optLine"><span class="optTag">难度</span><button class="pillBtn active" id="diffStd">标准</button><button class="pillBtn" id="diffMas">狂飙</button><button class="pillBtn" id="diffHell">地狱</button></div></div><p class="keys"><span class="desktop">默认自动巡航，只需三键轻松上手：<b>A / D</b> 压弯转向 · <b>空格</b> 长按漂移 / 松开再点双喷 / 空中特技<br><b>J / 左键</b> 靠近金色驿站抛投邮包 · <b>W / S</b> 额外提速与刹车 · <b>1/2/3</b> 切世界</span><span class="mobile">左右转向，长按「漂移」松开点「双喷」，靠近驿站按「抛投」。</span></p></div><div class="tabPane" id="paneGarage"><div class="optGroup"><div class="optLine"><span class="optTag">油门</span><button class="pillBtn active" id="gasModeBtn">自动油门</button><span class="optTag" style="margin-left:8px">画质</span><button class="pillBtn" id="qLow">流畅</button><button class="pillBtn active" id="qMid">均衡</button><button class="pillBtn" id="qHigh">电影</button></div><div class="optLine"><span class="optTag">滤镜</span><button class="pillBtn active" id="fOrig">原彩</button><button class="pillBtn" id="fKodak">35mm胶片</button><button class="pillBtn" id="fKuro">黑泽明水墨</button></div><div class="optLine"><span class="optTag">涂装</span><div id="liveryRow" style="display:flex;flex-wrap:wrap;gap:6px"></div></div></div><div class="badgeStrip" id="badgeStrip"></div><div class="recLine" id="recLine"></div></div><div class="tabPane" id="paneLetters"><div class="letterList" id="letterList"></div></div><div class="ctaRow"><button id="go" disabled>载入山谷…</button><span id="msg" role="status"></span></div></article></section><script type="module">
 // CONFIG · Always load the bundled MIT-licensed Three.js module directly for instant zero-CDN startup anywhere.
 try { const g0=document.getElementById("go");if(g0&&g0.disabled&&!window.__preFetch)g0.textContent="载入引擎…";await boot(await import("three-local")); }
 catch(error){document.querySelector("#msg").textContent="启动失败，请使用支持 WebGL 2 的浏览器并开启图形加速。";console.error(error);}
@@ -1472,7 +1474,14 @@ function wovenGround(material,travelling){
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(volcanicSoil,icelandMoss,mossPillow*.78),chapterMix.z*.92);
    }
    #include <alphamap_fragment>`)
-    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n float turfH=leaves*.040;vec3 gvx=dFdx(-vViewPosition),gvy=dFdy(-vViewPosition);vec3 gbx=cross(gvy,normal),gby=cross(normal,gvx);float gdet=dot(gvx,gbx);vec3 turfN=normal-sign(gdet)*(gbx*dFdx(turfH)+gby*dFdy(turfH))/max(abs(gdet),1e-7);normal=normalize(mix(normal,turfN,(1.-smoothstep(10.,44.,length(vViewPosition)))*.76));');
+    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n float turfH=leaves*.040;vec3 gvx=dFdx(-vViewPosition),gvy=dFdy(-vViewPosition);vec3 gbx=cross(gvy,normal),gby=cross(normal,gvx);float gdet=dot(gvx,gbx);vec3 turfN=normal-sign(gdet)*(gbx*dFdx(turfH)+gby*dFdy(turfH))/max(abs(gdet),1e-7);normal=normalize(mix(normal,turfN,(1.-smoothstep(10.,44.,length(vViewPosition)))*.76));')
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+     #if NUM_DIR_LIGHTS > 0
+     float hillFres=pow(max(1e-4,1.-abs(dot(normal,normalize(vViewPosition)))),3.2)*smoothstep(.15,.85,normal.y);
+     vec3 fresTint=mix(vec3(.24,.26,.14),vec3(.32,.18,.10),chapterMix.y);
+     fresTint=mix(fresTint,vec3(.14,.22,.24),chapterMix.z);
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*fresTint*hillFres*.55;
+     #endif`);
    if(travelling){
     s.vertexShader='attribute float roadOffset;varying float signedVerge;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n signedVerge=roadOffset;');
     s.fragmentShader='varying float signedVerge;\n'+s.fragmentShader.replace('#include <alphamap_fragment>','float bankWidth=abs(signedVerge)-3.28+.28*sin(p.y*1.2)+.12*cos(p.y*2.8)+.55*(leaves-.16);float worn=1.-smoothstep(-.12,.78,bankWidth);vec3 vergeSoil=mix(vec3(.42,.32,.17),vec3(.19,.22,.24),chapterMix.z);diffuseColor.rgb=mix(diffuseColor.rgb,vergeSoil*(.74+leaves),worn*.91);\n#include <alphamap_fragment>');
@@ -3388,6 +3397,30 @@ const letterConfettiGeo=mergeSimple([
 ]);
 const confettiLetters=new T.InstancedMesh(letterConfettiGeo,new T.MeshBasicMaterial({vertexColors:true}),22);
 confettiLetters.frustumCulled=false;confettiLetters.visible=false;scene.add(confettiLetters);
+
+// 6.13) Soaring Alpine Valley Bird Flocks (14 animated gliding birds) + High-Speed 3D Airflow Wisps + Volumetric Headlamp Cone!
+const valleyBirdGeo=mergeSimple([
+ [new T.ConeGeometry(.09,.48,5),0,0,0,1,1,1,'#f8f4e8'],
+ [box,-.34,.04,0,.62,.025,.20,'#e8e4d8'],
+ [box,.34,.04,0,.62,.025,.20,'#e8e4d8'],
+ [box,0,.02,.26,.16,.02,.18,'#2e3a42']
+]);
+const skySwallows=new T.InstancedMesh(valleyBirdGeo,new T.MeshBasicMaterial({vertexColors:true}),14);
+skySwallows.frustumCulled=false;scene.add(skySwallows);
+const airWispMat=new T.MeshBasicMaterial({color:'#e8faff',transparent:true,opacity:.36,blending:T.AdditiveBlending,depthWrite:false});
+const airWisps=new T.InstancedMesh(new T.BoxGeometry(.022,.022,2.4),airWispMat,14);
+airWisps.frustumCulled=false;airWisps.visible=false;scene.add(airWisps);
+const coneFadeTex=brushTexture(64,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(255,232,178,.85)');gr.addColorStop(.38,'rgba(255,224,162,.36)');gr.addColorStop(1,'rgba(255,220,150,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
+const headlampConeMat=new T.MeshBasicMaterial({map:coneFadeTex,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+const headlampCone=new T.Mesh(new T.ConeGeometry(1.75,13.5,18,1,true),headlampConeMat);
+headlampCone.rotation.x=Math.PI/2-.12;headlampCone.visible=false;scene.add(headlampCone);
+// 6.14) Ghost of Tsushima Guiding Wind Streamers (10 graceful diegetic wind ribbons curving toward next depot/turn!) + 3-World Rear-Tire Dust/Spray Plume!
+const guideWindMat=new T.MeshBasicMaterial({color:'#fff6dc',transparent:true,opacity:.28,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+const depotWindRibbons=new T.InstancedMesh(new T.PlaneGeometry(.085,3.2).rotateX(-Math.PI/2),guideWindMat,10);
+depotWindRibbons.frustumCulled=false;scene.add(depotWindRibbons);
+const roadDustMat=new T.MeshBasicMaterial({color:'#e8d4ad',transparent:true,opacity:.26,depthWrite:false});
+const roadDust=new T.InstancedMesh(new T.DodecahedronGeometry(.16,0),roadDustMat,16);
+roadDust.frustumCulled=false;roadDust.visible=false;scene.add(roadDust);
 
 function stockGameplayProps(origin){
  let rCnt=0,wCnt=0,hCnt=0,cCnt=0;
@@ -7696,8 +7729,8 @@ function captureValleyLight(){
 }
 const valleyLight=captureValleyLight();
 const lensU={dayDepth:U(valleyLight.targets[0].depthTexture),lateDepth:U(valleyLight.targets[1].depthTexture),dayLightMatrix:U(valleyLight.projections[0]),lateLightMatrix:U(valleyLight.projections[1]),landOffset:U(castleEstate.position),depthRange:U(new T.Vector2(cam.near,cam.far)),unproject:shared.invP,projMat:U(cam.projectionMatrix),eyeWorld:shared.worldM,lightingTime:grassClock,sunDirection:shared.dir,horizon:shared.skyC,chapterMix:mountainU.mChapter,
- duskLevel:skyUniforms.dusk,nightLevel:skyUniforms.night,stormLevel:skyUniforms.rainCover,base:U(sceneRT.texture),cloud:U(cloudRT.texture),depthTex:U(sceneRT.depthTexture),bloomTex:U(bloomRTa.texture),bloomTightTex:U(bloomRTc.texture),shaftTex:U(shaftRT.texture),dropTex:U(dropRT.texture),bloomStrength:U(.17),shaftColor:U(new T.Color('#ffb56b')),sunUv:shaftU.sunUv,flarePow:U(0),speedRush:U(0),chronoWarp:U(0),bikePos:U(new T.Vector3()),basePixel:U(new T.Vector2(1/1280,1/720)),anchor:U(new T.Vector2(.5,.5)),aspect:U(1),curve:U(0),pixel:U(new T.Vector2())};
-const resolve=new T.ShaderMaterial({uniforms:lensU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D base,cloud,depthTex,bloomTex,bloomTightTex,shaftTex,dropTex;uniform vec2 anchor,pixel,basePixel,sunUv;uniform float aspect,curve,bloomStrength,flarePow,speedRush,chronoWarp;
+ duskLevel:skyUniforms.dusk,nightLevel:skyUniforms.night,stormLevel:skyUniforms.rainCover,base:U(sceneRT.texture),cloud:U(cloudRT.texture),depthTex:U(sceneRT.depthTexture),bloomTex:U(bloomRTa.texture),bloomTightTex:U(bloomRTc.texture),shaftTex:U(shaftRT.texture),dropTex:U(dropRT.texture),bloomStrength:U(.17),shaftColor:U(new T.Color('#ffb56b')),sunUv:shaftU.sunUv,flarePow:U(0),speedRush:U(0),chronoWarp:U(0),filmMode:U(0),bikePos:U(new T.Vector3()),basePixel:U(new T.Vector2(1/1280,1/720)),anchor:U(new T.Vector2(.5,.5)),aspect:U(1),curve:U(0),pixel:U(new T.Vector2())};
+const resolve=new T.ShaderMaterial({uniforms:lensU,vertexShader:quadVert,depthTest:false,fragmentShader:`varying vec2 uv0;uniform sampler2D base,cloud,depthTex,bloomTex,bloomTightTex,shaftTex,dropTex;uniform vec2 anchor,pixel,basePixel,sunUv;uniform float aspect,curve,bloomStrength,flarePow,speedRush,chronoWarp,filmMode;
 uniform vec2 depthRange;uniform mat4 unproject,projMat,eyeWorld;uniform vec3 sunDirection,horizon,shaftColor,chapterMix;
 uniform float lightingTime,duskLevel,nightLevel,stormLevel;
 // Linear camera depth preserves distant ridges where hardware depth values nearly coincide.
@@ -7904,11 +7937,23 @@ void main(){vec2 d=uv0-anchor,f=max(anchor,1.-anchor)*vec2(aspect,1.),v=d*vec2(a
   float rushMask=smoothstep(.48,.96,spR)*smoothstep(.58,.96,rayN)*speedRush;
   outCol+=mix(vec3(.92,.96,1.),vec3(1.,.86,.62),duskLevel+chapterMix.y*.45)*rushMask*.22;
  }
- // Restrained cinematic edge vignette + 10-bit-style triangular IGN anti-banding dither for silky sky gradients.
+ // Restrained cinematic edge vignette + optional Vintage Kodak / Kurosawa Monochrome Cinema Filter + IGN anti-banding dither.
  vec2 vp=(uv0-.5)*vec2(aspect*.58,1.);
- float vig=1.-smoothstep(.42,1.12,length(vp))*(.09+.06*nightLevel+.04*duskLevel);
+ float vig=1.-smoothstep(.42,1.12,length(vp))*(.09+.06*nightLevel+.04*duskLevel+(filmMode>.5?.10:0.));
  float ignD=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
- outCol=max(vec3(0.),outCol*vig+ignD*(1./255.));
+ outCol=max(vec3(0.),outCol*vig);
+ if(filmMode>1.5){
+  // Ghost of Tsushima Kurosawa Ink-Wash Monochrome Cinema Mode (high-contrast silver-halide + subtle film grain)
+  float bw=dot(outCol,vec3(.28,.60,.12));
+  bw=pow(clamp(bw*1.12,0.,1.),1.14);
+  float grain=(fract(sin(dot(uv0*vec2(480.,270.)+floor(lightingTime*24.),vec2(12.9898,78.233)))*43758.5453)-.5)*.045;
+  outCol=vec3(clamp(bw+grain,0.,1.))*vec3(1.01,.99,.95);
+ }else if(filmMode>.5){
+  // Warm 35mm Kodak Portra / Alpine Cinema Film Emulation
+  float fl=dot(outCol,vec3(.2126,.7152,.0722));
+  outCol=mix(vec3(fl),outCol,.92)*vec3(1.04,1.00,.93)+vec3(.018,.010,.004)*(1.-smoothstep(0.,.4,fl));
+ }
+ outCol=max(vec3(0.),outCol+ignD*(1./255.));
  gl_FragColor=vec4(outCol,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -8162,7 +8207,7 @@ const sound=(()=>{
    // Wide Alpine Valley Convolution Reverb Bus (for bells, foghorns, wind chimes, harp & distant birds!)
    reverbSend=ctx.createGain();reverbSend.gain.value=1.;
    reverb=ctx.createConvolver();reverb.buffer=makeValleyIR(ctx,2.2);
-   reverbReturn=ctx.createGain();reverbReturn.gain.value=.46;
+   reverbReturn=ctx.createGain();reverbReturn.gain.value=.52;
    reverbSend.connect(reverb);reverb.connect(reverbReturn);reverbReturn.connect(master);
 
    // 1) Vintage single-cylinder thumper motorcycle engine
@@ -8265,6 +8310,22 @@ const sound=(()=>{
   g.gain.exponentialRampToValueAtTime(.0001,t0+.095);
   src.onended=()=>{try{src.disconnect();flt.disconnect();g.disconnect();}catch{}};
   src.connect(flt);flt.connect(g);g.connect(master);src.start(t0,Math.random()*2);src.stop(t0+.11);
+ }
+ // art of rally style crisp high-RPM exhaust backfire crackle pops on throttle lift / downshift!
+ function playBackfire(){
+  if(!ready||muted||!active||!ctx)return;
+  for(const d of [0,.075]){
+   tone(138+Math.random()*42,.052,.085,'sawtooth',44,d,.003,(Math.random()-.5)*.2,.32);
+  }
+ }
+ // Ghost of Tsushima soft harmonic Guiding Wind breeze whisper!
+ function playGuidingWind(){
+  if(!ready||muted||!active||!ctx||!sharedNoise)return;
+  const t0=ctx.currentTime,src=ctx.createBufferSource();src.buffer=sharedNoise;
+  const flt=ctx.createBiquadFilter();flt.type='bandpass';flt.frequency.setValueAtTime(580,t0);flt.frequency.exponentialRampToValueAtTime(1420,t0+.45);flt.frequency.exponentialRampToValueAtTime(680,t0+1.1);flt.Q.value=4.5;
+  const g=ctx.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(.052,t0+.32);g.gain.exponentialRampToValueAtTime(.0001,t0+1.15);
+  src.onended=()=>{try{src.disconnect();flt.disconnect();g.disconnect();}catch{}};
+  src.connect(flt);flt.connect(g);g.connect(reverbSend||master);src.start(t0,Math.random()*2);src.stop(t0+1.2);
  }
 
  function playPebble(pan=0){
@@ -8378,6 +8439,15 @@ const sound=(()=>{
   for(let i=0;i<3;i++)tone(1680-i*210,.065,.032,'sine',1180-i*140,.22+i*.055,.006,0,.45);
   pluck(1174.66,.65,.062,.06,0,.78);
  }
+ function playSonicRush(){
+  if(!ready||muted||!active||!ctx||!sharedNoise)return;
+  const t0=ctx.currentTime,src=ctx.createBufferSource();src.buffer=sharedNoise;
+  const flt=ctx.createBiquadFilter();flt.type='bandpass';flt.frequency.setValueAtTime(280,t0);flt.frequency.exponentialRampToValueAtTime(1950,t0+.22);flt.frequency.exponentialRampToValueAtTime(520,t0+.58);flt.Q.value=2.2;
+  const g=ctx.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.095,t0+.14);g.gain.exponentialRampToValueAtTime(.0001,t0+.62);
+  src.onended=()=>{try{src.disconnect();flt.disconnect();g.disconnect();}catch{}};
+  src.connect(flt);flt.connect(g);g.connect(master);src.start(t0,Math.random()*2);src.stop(t0+.66);
+  tone(92,.48,.075,'sine',165,0,.04,0,.45);
+ }
  function playBountyDone(){
   if(!ready||muted||!active||!ctx)return;
   for(const [i,f] of [783.99,1046.5,1318.51,1567.98].entries())pluck(f,.75,.06,i*.055,0,.72);
@@ -8467,12 +8537,12 @@ const sound=(()=>{
   const energy=s.feverTimer>0?1.35:s.turboTimer>0?1.12:.85;
   const pan=((beat%2)?1:-1)*.28;
   if(chIdx===0){
-   // Ch1: Warm Ghibli Felt-Piano Waltz Arpeggio + Pastoral Cello Root
+   // Ch1: Warm Ghibli Felt-Piano Waltz Arpeggio + Pastoral Cello Root (+ Forza Fever Skill-Song octave shimmer!)
    const chord=ghibliProg[bar],idx=[0,2,3,4,2,3,1,4][beat];
    const f=chord[idx%chord.length];
    tone(f,.92,.020*energy,'triangle',0,0,.018,pan,.72);
    if(beat===0)tone(chord[0]*.5,1.65,.022*energy,'sine',0,0,.06,0,.62);
-   if(beat===4&&s.speed>30)pluck(f*2,.55,.011*energy,0,-pan,.80);
+   if((beat===4&&s.speed>30)||(s.feverTimer>0&&beat%2===0))pluck(f*2,.55,.013*energy,0,-pan,.82);
   }else if(chIdx===1){
    // Ch2: Ghost of Tsushima Hirajoshi Koto + Haunting Shakuhachi Breath
    const scale=tsushimaProg[bar],pat=[0,3,2,5,4,2,1,3][beat];
@@ -8480,13 +8550,14 @@ const sound=(()=>{
    pluck(f,.72,.026*energy,0,pan,.74);
    if(beat===0)tone(scale[0]*.5,1.2,.020*energy,'triangle',scale[0]*.49,0,.02,0,.55);
    if(beat===3&&bar%2===0)playShakuhachi(scale[5],.019*energy);
+   if(s.feverTimer>0&&beat%2===1)pluck(f*2,.42,.012*energy,0,-pan,.80);
   }else{
    // Ch3: Death Stranding / Low Roar Analog Pad + Crystalline Chiral Pings
    const chord=bridgesProg[bar];
    if(beat===0)playAnalogPad(chord[0],chord[1],.032*energy);
-   if(beat===2||beat===5||beat===7){
+   if(beat===2||beat===5||beat===7||(s.feverTimer>0&&beat===4)){
     const cf=chord[[2,3,4][beat%3]]*2;
-    pluck(cf,1.1,.015*energy,0,pan*.9,.92);
+    pluck(cf,1.1,.016*energy,0,pan*.9,.92);
    }
   }
   grooveStep++;
@@ -8595,6 +8666,8 @@ const sound=(()=>{
   waxSeal:playWaxSeal,
   tutorStep:playTutorStep,
   driftTier:playDriftTier,
+  sonicRush:playSonicRush,
+  guidingWind:playGuidingWind,
   update(dt,s,w,ctxInfo){
    if(!ready||!active||!ctx||ctx.state!=='running')return;
    const t=ctx.currentTime,spdN=clamp((s.speed-10)/38,0,1),acc=clamp((s.accel||0)/14,-1,1),brk=s.brake||0;
@@ -8623,8 +8696,8 @@ const sound=(()=>{
     spoolGain.gain.setTargetAtTime(spVol,t,.06);
    }
    if(acc<-.28&&s.speed>17&&s.time>nextBurbleAt){
-    nextBurbleAt=s.time+.11+Math.random()*.16;
-    playBurble();
+    nextBurbleAt=s.time+.16+Math.random()*.18;
+    if(s.speed>40&&acc<-.52)playBackfire();else playBurble();
    }
    brakeGain.gain.setTargetAtTime(brk*spdN*.016,t,.06);
 
@@ -8653,8 +8726,9 @@ const sound=(()=>{
    }
 
    // 3) Stone bridge arch resonance + overhead rain-muffle shelter acoustics!
-   const underBridge=1-T.MathUtils.smoothstep(Math.abs(ctxInfo.bridgeZ),4,15);
-   bridgeGain.gain.setTargetAtTime(underBridge*(.095+spdN*.11),t,.045);
+   const underBridge=1-T.MathUtils.smoothstep(Math.abs(ctxInfo.bridgeZ),4,16);
+   bridgeGain.gain.setTargetAtTime(underBridge*(.125+spdN*.135),t,.04);
+   if(reverbReturn)reverbReturn.gain.setTargetAtTime(.52+underBridge*.26,t,.08);
    // When riding under the stone bridge arch during rain, high frequencies muffle into cozy stone shelter hush!
    rainFilter.frequency.setTargetAtTime((1750+w.rain*780)*(1-underBridge*.68),t,.12);
    rainGain.gain.setTargetAtTime(w.rain*.175*(1-underBridge*.42),t,.10);
@@ -8722,8 +8796,8 @@ const LETTERS=[
  {id:'b2',world:'布里吉斯湾',title:'开罗尔观测简报',body:'黑曜石路面的晶簇今晚格外明亮。谢谢你把远方的声音准时带过这片荒原。'},
  {id:'b3',world:'布里吉斯湾',title:'致下一位联结者',body:'只要还有人愿意迎着横风把信送到终点，关隘两端的灯火就永远连在一起。'}
 ];
-const state={time:0,distance:0,speed:C.cruise,lane:0,laneVel:0,steer:0,accel:0,pitchBike:0,brake:0,streak:0,maxStreak:0,comboTimer:0,roll:0,w:.25,target:.25,yaw:0,pitch:0,score:0,points:0,delivered:0,perfects:0,tricks:0,chimes:0,cwwCount:0,hits:0,feverSmashes:0,drift:0,driftSlip:0,driftTier:0,driftExit:0,cwwWindow:0,turboCharge:0,turboTimer:0,turboPower:64,feverTimer:0,hitFlash:0,hitStop:0,suspY:0,suspVel:0,wheelie:0,introTimer:0,introGasAt:-1,climaxTimer:0,confettiTimer:0,windDir:0,aheadCurv:0,onShoulder:false,jumpY:0,jumpVel:0,airSpin:0,airTrickDone:false,landSquash:0,bumpShake:0,mode:'race',diff:'std',autoGas:true,raceTime:0,timeLeft:40,finished:false,livery:'teal',tutorStep:0,tutorProg:0,tutorPassTimer:0,tutorSteerL:false,tutorSteerR:false,next:65,running:false,started:false};
-const keys=new Set(),pointers=new Map();let pinch=0,chunkId=Infinity,last=0,raf=0,hudTime=-1,noticeUntil=0,paceUntil=0,stampKick=0,chronoWarpKick=0,lastPortalIdx=-1,wasDrifting=false,spaceDownAt=-1,tapStart=null,bountyIdx=0,lastTickSec=6,lastCountBeep=4,lastDeliveredLetter=null,sprintNotified=false;
+const state={time:0,distance:0,speed:C.cruise,topKmh:0,lane:0,laneVel:0,steer:0,accel:0,pitchBike:0,brake:0,streak:0,maxStreak:0,comboTimer:0,roll:0,w:.25,target:.25,yaw:0,pitch:0,score:0,points:0,delivered:0,perfects:0,tricks:0,chimes:0,cwwCount:0,hits:0,feverSmashes:0,drift:0,driftSlip:0,driftTier:0,driftExit:0,cwwWindow:0,turboCharge:0,turboTimer:0,turboPower:64,feverTimer:0,hitFlash:0,hitStop:0,suspY:0,suspVel:0,wheelie:0,introTimer:0,introGasAt:-1,climaxTimer:0,confettiTimer:0,windDir:0,aheadCurv:0,onShoulder:false,jumpY:0,jumpVel:0,airSpin:0,airTrickDone:false,landSquash:0,bumpShake:0,mode:'race',diff:'std',autoGas:true,raceTime:0,timeLeft:40,finished:false,livery:'teal',tutorStep:0,tutorProg:0,tutorPassTimer:0,tutorSteerL:false,tutorSteerR:false,next:65,running:false,started:false};
+const keys=new Set(),pointers=new Map();let pinch=0,chunkId=Infinity,last=0,raf=0,hudTime=-1,noticeUntil=0,paceUntil=0,stampKick=0,chronoWarpKick=0,lastPortalIdx=-1,wasDrifting=false,spaceDownAt=-1,tapStart=null,bountyIdx=0,lastTickSec=6,lastCountBeep=4,lastDeliveredLetter=null,sprintNotified=false,sonicCool=0,driftCamYaw=0,camSpeedLag=0,lastWindDepotId=-1,aiFlow=1.0;
 let activeBounty={...BOUNTY_POOL[0],cur:0};
 const skidRing=[];let skidCursor=0;
 const hitSlots=new Set(),deliveredDepots=new Set(),parcelAnim={active:false,t:0,sx:0,sy:0,sz:0,tx:0,ty:0,tz:0};
@@ -8780,14 +8854,15 @@ function progBounty(type,n=1){
 }
 function triggerCWW(){
  if(!state.running||touring||state.cwwWindow<=0)return false;
+ const isLegend=state.turboPower>=72;
  state.cwwWindow=0;state.cwwCount++;
  if(!career.learnedCww){career.learnedCww=true;saveCareer();}
- state.turboTimer=Math.max(state.turboTimer,2.65);state.turboPower=79;
+ state.turboTimer=Math.max(state.turboTimer,isLegend?2.95:2.65);state.turboPower=isLegend?81:79;
  state.wheelie=.14;state.suspVel-=1.8;
  chronoWarpKick=Math.max(chronoWarpKick,.72);stampKick=1.0;
- const g=addPoints(65,'超级双喷');addTime(1.5);state.streak++;checkFever();
+ const g=addPoints(isLegend?85:65,isLegend?'传奇 CWW':'超级双喷');addTime(isLegend?1.8:1.5);state.streak++;checkFever();
  if(sound.cwwBoost)sound.cwwBoost();
- showToast("CWW 超级双喷 · +"+g+" · 极速 284 KM/H",1.6);
+ showToast((isLegend?"传奇满格 CWW · +":"CWW 超级双喷 · +")+g+" · 极速 "+Math.round(state.turboPower*3.6)+" KM/H",1.6);
  progBounty('cww',1);
  if(state.mode==='tutor'&&state.tutorStep===2&&state.tutorPassTimer<=0)advanceTutor("CWW 超级双喷掌握！");
  return true;
@@ -8896,7 +8971,7 @@ function syncChapterTheme(chIdx,announce=false){
   if(announce&&state.running&&!touring)showChapterBanner(chIdx);
  }
 }
-let qualityMode='mid';
+let qualityMode='mid',filmStyle=0;
 function renderPanelMeta(){
  const mt=el('modeTutor'),mr=el('modeRace'),mf=el('modeFree'),gm=el('gasModeBtn');
  if(mt){mt.classList.toggle('active',state.mode==='tutor');mt.textContent=career.tutorialDone?'新手教学':'新手教学 · 推荐';}
@@ -8905,6 +8980,7 @@ function renderPanelMeta(){
  if(gm){gm.textContent=state.autoGas?'自动油门':'手动油门';gm.classList.toggle('active',!state.autoGas);}
  for(const [id,k] of [['diffStd','std'],['diffMas','mas'],['diffHell','hell']]){const b=el(id);if(b)b.classList.toggle('active',state.diff===k);}
  for(const [id,k] of [['qLow','low'],['qMid','mid'],['qHigh','high']]){const b=el(id);if(b)b.classList.toggle('active',qualityMode===k);}
+ for(const [id,k] of [['fOrig',0],['fKodak',1],['fKuro',2]]){const b=el(id);if(b)b.classList.toggle('active',filmStyle===k);}
  const row=el('liveryRow');
  if(row){
   row.innerHTML='';
@@ -8927,7 +9003,7 @@ function renderPanelMeta(){
 function resetRun(newMode){
  if(newMode)state.mode=newMode;
  const df=curDiff();
- Object.assign(state,{distance:0,speed:C.cruise,lane:0,laneVel:0,steer:0,accel:0,pitchBike:0,brake:0,streak:0,maxStreak:0,comboTimer:0,roll:0,score:0,points:0,delivered:0,perfects:0,tricks:0,chimes:0,cwwCount:0,hits:0,feverSmashes:0,drift:0,driftSlip:0,driftTier:0,driftExit:0,cwwWindow:0,turboCharge:0,turboTimer:0,turboPower:64,feverTimer:0,hitFlash:0,hitStop:0,suspY:0,suspVel:0,wheelie:0,introTimer:0,introGasAt:-1,climaxTimer:0,confettiTimer:0,windDir:0,jumpY:0,jumpVel:0,airSpin:0,airTrickDone:false,landSquash:0,bumpShake:0,raceTime:0,timeLeft:df.startTime,finished:false,tutorStep:0,tutorProg:0,tutorPassTimer:0,tutorSteerL:false,tutorSteerR:false,next:65});
+ Object.assign(state,{distance:0,speed:C.cruise,topKmh:0,lane:0,laneVel:0,steer:0,accel:0,pitchBike:0,brake:0,streak:0,maxStreak:0,comboTimer:0,roll:0,score:0,points:0,delivered:0,perfects:0,tricks:0,chimes:0,cwwCount:0,hits:0,feverSmashes:0,drift:0,driftSlip:0,driftTier:0,driftExit:0,cwwWindow:0,turboCharge:0,turboTimer:0,turboPower:64,feverTimer:0,hitFlash:0,hitStop:0,suspY:0,suspVel:0,wheelie:0,introTimer:0,introGasAt:-1,climaxTimer:0,confettiTimer:0,windDir:0,jumpY:0,jumpVel:0,airSpin:0,airTrickDone:false,landSquash:0,bumpShake:0,raceTime:0,timeLeft:df.startTime,finished:false,tutorStep:0,tutorProg:0,tutorPassTimer:0,tutorSteerL:false,tutorSteerR:false,next:65});
  hitSlots.clear();deliveredDepots.clear();collectedChimes.clear();skidRing.length=0;skidCursor=0;bountyIdx=0;activeBounty={...BOUNTY_POOL[0],cur:0};lastTickSec=6;lastCountBeep=4;lastDeliveredLetter=null;sprintNotified=false;paceUntil=0;parcelAnim.active=false;chunkId=Infinity;resetTrail=true;
  const fm=el('finishModal');if(fm)fm.classList.remove('show');
  draw(0,true);
@@ -8938,10 +9014,10 @@ function finishRace(timedOut=false){
  const titles={S:'传奇风邮使',A:'王牌云端骑手',B:'迅捷山谷邮差',C:'见习风邮使',D:'派件超时'};
  const prevTotal=career.totalPoints;
  career.totalPoints+=state.points;
- const newBadges=[];
+ const newBadges=[];let newRecord=false;
  if(!timedOut){
-  if(state.points>career.bestPoints)career.bestPoints=state.points;
-  if(!career.bestTime||state.raceTime<career.bestTime)career.bestTime=state.raceTime;
+  if(state.points>career.bestPoints){career.bestPoints=state.points;newRecord=true;}
+  if(!career.bestTime||state.raceTime<career.bestTime){career.bestTime=state.raceTime;newRecord=true;}
   const rOrder={S:4,A:3,B:2,C:1};
   if(!career.bestRank||rOrder[rank]>rOrder[career.bestRank])career.bestRank=rank;
   if(unlockBadge('first'))newBadges.push('首航风邮');
@@ -8960,8 +9036,9 @@ function finishRace(timedOut=false){
  if(el('fStreak'))el('fStreak').textContent='×'+state.maxStreak;
  if(el('fMail'))el('fMail').textContent=state.perfects+'/'+state.delivered;
  if(el('fTricks'))el('fTricks').textContent=state.tricks+' / '+state.cwwCount;
- if(el('fChimes'))el('fChimes').textContent=state.chimes;
+ if(el('fTopKmh'))el('fTopKmh').textContent=Math.max(state.topKmh,Math.round(state.speed*3.6))+' KM/H';
  const uLines=[];
+ if(newRecord)uLines.push('刷新个人最佳纪录！');
  if(newlyUnlocked.length)uLines.push('解锁车漆：'+newlyUnlocked.join('、'));
  if(newBadges.length)uLines.push('解锁勋章：'+newBadges.join('、'));
  if(el('finishUnlock'))el('finishUnlock').textContent=uLines.join(' · ');
@@ -9095,6 +9172,7 @@ if(el("tutorGoFree"))el("tutorGoFree").onclick=e=>{e.stopPropagation();skipTutor
 if(el("gasModeBtn"))el("gasModeBtn").onclick=()=>{state.autoGas=!state.autoGas;renderPanelMeta();};
 for(const [id,k] of [['diffStd','std'],['diffMas','mas'],['diffHell','hell']]){const b=el(id);if(b)b.onclick=()=>{state.diff=k;state.timeLeft=curDiff().startTime;if(state.started)resetRun();renderPanelMeta();};}
 for(const [id,k] of [['qLow','low'],['qMid','mid'],['qHigh','high']]){const b=el(id);if(b)b.onclick=()=>{qualityMode=k;resize();draw(0,true);renderPanelMeta();};}
+for(const [id,k] of [['fOrig',0],['fKodak',1],['fKuro',2]]){const b=el(id);if(b)b.onclick=()=>{filmStyle=k;lensU.filmMode.value=k;draw(0,true);renderPanelMeta();};}
 if(el('tabPlay')&&el('tabGarage')){
  const sw=idx=>{
   for(const [i,[tid,pid]] of [['tabPlay','panePlay'],['tabGarage','paneGarage'],['tabLetters','paneLetters']].entries()){
@@ -9199,6 +9277,10 @@ s.onShoulder=Math.abs(s.lane)>2.52&&s.jumpY<=.06;
 if(s.onShoulder&&s.turboTimer<=0)v*=.86;
 const accelRate=s.turboTimer>0?5.5:braking?4.8:manualCoast?.88:sprint?3.2:gas?2.75:1.95;
 let old=s.speed;s.speed=mix(old,v,ease(accelRate,dt));
+const curKmh=Math.round(s.speed*3.6);
+if(curKmh>s.topKmh)s.topKmh=curKmh;
+if(sonicCool>0)sonicCool=Math.max(0,sonicCool-rawDt);
+if(curKmh>=252&&old*3.6<252&&sonicCool<=0&&s.running){sonicCool=3.5;if(sound.sonicRush)sound.sonicRush();}
 const safeDt=Math.max(dt,.001);
 s.accel=clamp((s.speed-old)/safeDt,-32,32);
 s.brake=mix(s.brake,braking?1:0,ease(10,dt));
@@ -9224,7 +9306,10 @@ const centScale=(s.mode==='tutor'||s.diff==='std')?.16:s.diff==='mas'?.26:.36;
 const centrifugal=(!touring&&s.running)?clamp(-curv*s.speed*s.speed*centScale,-11.5,11.5):0;
 const gustActive=!touring&&s.running&&s.mode!=='tutor'&&(s.distance>480||s.diff!=='std')&&mod(s.time,16)>11.2;
 s.windDir=gustActive?(Math.sin(Math.floor(s.time/16)*7.3)>=0?1:-1):0;
-const windForce=s.windDir*curDiff().windAmp*(1-s.drift*.45);
+// On-Device AI Adaptive Pace Director: keeps Standard players in the Flow Zone while escalating intensity on high streaks!
+const targetFlow=(s.diff==='std'&&s.mode!=='tutor')?clamp(1.0+s.streak*.035-s.hits*.12-(s.timeLeft<12?.15:0),.65,1.25):1.0;
+aiFlow=mix(aiFlow,targetFlow,ease(.6,dt));
+const windForce=s.windDir*curDiff().windAmp*aiFlow*(1-s.drift*.45);
 const exitBite=s.driftExit>0?1.24:1;
 const speedGrip=(.92+.24*clamp((s.speed-12)/40,0,1))*(1+s.drift*.42)*exitBite;
 s.steer=mix(s.steer,dir,ease(s.driftExit>0?18:13.5,dt));
@@ -9295,9 +9380,10 @@ if(!touring&&tourExit<0){
    if(Math.abs(s.distance-item.s)<3.2&&!hitSlots.has('w'+idx)){
     if(Math.abs(s.lane-item.lane)<1.85&&s.jumpY<2.2){
      hitSlots.add('w'+idx);
-     const g=addPoints(25,'顺风气环');addTime(2.5);s.streak++;checkFever();s.turboCharge=Math.min(1,s.turboCharge+.40);
-     triggerTurbo(1.55,"顺风气环 · +"+g+" · 计时 +2.5s",66);
-     triggerStampBurst();if(sound.windRing)sound.windRing(false);
+     const perfectRing=s.drift>.25||s.turboTimer>.2;
+     const g=addPoints(perfectRing?45:25,perfectRing?'完美穿环':'顺风气环');addTime(perfectRing?3.5:2.5);s.streak++;checkFever();s.turboCharge=perfectRing?1:Math.min(1,s.turboCharge+.40);
+     triggerTurbo(perfectRing?2.0:1.55,(perfectRing?"完美漂移穿环 · 满格涡轮 +":"顺风气环 · +")+g+" · 计时 +"+(perfectRing?"3.5s":"2.5s"),perfectRing?70:66);
+     triggerStampBurst();if(sound.windRing)sound.windRing(perfectRing);
     }
    }
   }else if(item.type==='hazard'||item.type==='chicane'||item.type==='roller'){
@@ -9491,6 +9577,57 @@ if(confettiLetters.visible){
  }
  confettiLetters.instanceMatrix.needsUpdate=true;
 }
+if(typeof airWisps!=='undefined'){
+ airWisps.visible=!reset&&s.speed>46;
+ if(airWisps.visible){
+  const wF=clamp((s.speed-46)/32,0,1);
+  airWispMat.opacity=.18+.34*wF;
+  for(let i=0;i<14;i++){
+   const p=mod(s.time*(3.6+hash(i*17)*2.2)+i*.21,1);
+   const side=(i%2?1:-1)*(.78+hash(i*23)*1.55);
+   const wy=.35+hash(i*29)*1.35;
+   const wz=-3.8+p*11.5;
+   put(airWisps,i,bike.position.x+side,bike.position.y+wy,bike.position.z+wz,1,1,.65+wF*1.2,0,0,0);
+  }
+  airWisps.instanceMatrix.needsUpdate=true;
+ }
+}
+// Animate Ghost of Tsushima Guiding Wind Streamers curving toward upcoming Postal Depot & 3-World Rear-Tire Road Dust!
+if(typeof depotWindRibbons!=='undefined'){
+ const dNext=nextDepotDist(),dRemW=dNext-s.distance,wDepId=Math.round((dNext-63)/266);
+ const windGuideOn=!reset&&s.running&&!touring&&dRemW>8&&dRemW<115&&!deliveredDepots.has(wDepId);
+ depotWindRibbons.visible=windGuideOn;
+ if(windGuideOn){
+  if(wDepId!==lastWindDepotId&&dRemW<88){lastWindDepotId=wDepId;if(sound.guidingWind)sound.guidingWind();}
+  guideWindMat.opacity=.22+.18*Math.sin(s.time*4.5);
+  for(let i=0;i<10;i++){
+   const p=mod(s.time*(.85+hash(i*13)*.45)+i*.1,1);
+   const gz=-2.5-p*26;
+   const gx=center(s.distance-gz)+T.MathUtils.lerp(s.lane,3.4,p*p)+Math.sin(p*6+i)*.55;
+   const gy=surface(gx,s.distance-gz)+.45+Math.sin(p*Math.PI)*.95+hash(i*19)*.4;
+   put(depotWindRibbons,i,gx,gy,gz,1,1,.75+p*.65,0,-Math.atan(slope(s.distance-gz))-.18*p,0);
+  }
+  depotWindRibbons.instanceMatrix.needsUpdate=true;
+ }
+}
+if(typeof roadDust!=='undefined'){
+ const dustOn=!reset&&s.jumpY<=.08&&s.speed>22;
+ roadDust.visible=dustOn;
+ if(dustOn){
+  const chD=mod(s.distance,2160);
+  roadDustMat.color.set(weather.rain>.35?'#cce4ee':chD<620?'#e6cfa3':chD<1300?'#d96c38':'#98bec8');
+  roadDustMat.opacity=(.14+clamp((s.speed-22)/45,0,1)*.18)*(weather.rain>.35?1.25:1);
+  for(let i=0;i<16;i++){
+   const age=mod(s.time*(2.2+hash(i*17)*1.4)+i*.0625,1);
+   const dx=bike.position.x+(hash(i*23)-.5)*(.38+age*1.15);
+   const dy=bike.position.y+.12+age*.72;
+   const dz=bike.position.z+1.05+age*3.6;
+   const sc=(.35+age*1.25)*(1-age*.55);
+   put(roadDust,i,dx,dy,dz,sc,sc*.7,sc,age*2,i,age);
+  }
+  roadDust.instanceMatrix.needsUpdate=true;
+ }
+}
 thrownParcel.visible=!reset&&parcelAnim.active;
 parcelTrail.visible=thrownParcel.visible;
 if(thrownParcel.visible){
@@ -9667,13 +9804,43 @@ if(ch3Strands.visible){ch3StrandMat.uniforms.uAlpha.value=.38*Math.min(1,wCh3*1.
  warpStars.visible=warpStarU.strength.value>.02;
 }
 for(const wheel of wheels)wheel.rotation.x=-mod(s.distance/C.radius,tau);atmosphere(s.time);paintWeather();lightGroves();flagBreeze(s.time);
+if(typeof skySwallows!=='undefined'){
+ const bFade=(1-T.MathUtils.smoothstep(weather.night,.45,.82))*(1-T.MathUtils.smoothstep(weather.rain,.45,.82));
+ skySwallows.visible=bFade>.01;
+ if(skySwallows.visible){
+  for(let i=0;i<14;i++){
+   const tB=s.time*(.28+hash(i*13)*.16)+i*1.7;
+   const bx=bike.position.x+(i%2?1:-1)*(14+hash(i*19)*36)+Math.sin(tB)*16;
+   const by=14+hash(i*23)*18+Math.sin(tB*2.1+i)*2.4;
+   const bz=-28-hash(i*29)*95+Math.cos(tB)*14;
+   const flap=.45+.55*Math.sin(s.time*(7.5+hash(i*31)*3)+i*2.2);
+   const bSc=(.95+hash(i*37)*.55)*bFade;
+   put(skySwallows,i,bx,by,bz,bSc,bSc*flap,bSc,0,Math.atan2(Math.cos(tB)*16,-Math.sin(tB)*14),Math.cos(tB)*.28);
+  }
+  skySwallows.instanceMatrix.needsUpdate=true;
+ }
+}
+if(typeof headlampCone!=='undefined'){
+ const hGlow=clamp(weather.night*.95+weather.dusk*.48+weather.rain*.42+(mountainU.mChapter.value.z*.28),0,1);
+ const hOp=T.MathUtils.smoothstep(hGlow,.06,.40)*.34;
+ headlampCone.visible=hOp>.003;
+ if(headlampCone.visible){
+  headlampConeMat.opacity=hOp;
+  const fwdX=-Math.sin(bike.rotation.y)*7.6,fwdZ=-Math.cos(bike.rotation.y)*7.6;
+  headlampCone.position.set(bike.position.x+fwdX,bike.position.y+.44,bike.position.z+fwdZ);
+  headlampCone.rotation.set(Math.PI/2-.11,bike.rotation.y,0,"YXZ");
+ }
+}
 if(lighthouseBeamMat)lighthouseBeamMat.uniforms.opacity.value=lhFade*(.05+weather.dusk*.22+weather.rain*.18+weather.night*.32);
 alpineMaterial.color.setRGB(1,1,1);
 shadow.position.set(bike.position.x,.039,.09);shadow.scale.y=1+(.8-weather.dir.y)*.25;
 seal.visible=false;courierMotion(s.time,s.speed,s.roll);
 skyUniforms.rainCover.value=weather.rain;skyUniforms.night.value=weather.night;skyUniforms.dusk.value=weather.dusk;rainFrame();
 target.copy(bike.position);target.y+=1.2;if(reset)follow.copy(target);else follow.lerp(target,ease(5.2,dt));
-let yaw=s.yaw+bike.rotation.y,alt=.235+s.pitch;const len=Math.hypot(7.5,1.8);baseCam.set(Math.sin(yaw)*len*Math.cos(alt),len*Math.sin(alt),Math.cos(yaw)*len*Math.cos(alt)).add(follow);
+// Forza Drift Camera Apex Swivel + slowroads.io Spring-Damped Speed G-Force Pull-Back!
+driftCamYaw=reset?0:mix(driftCamYaw,s.driftSlip*.42,ease(6.5,dt));
+camSpeedLag=reset?0:mix(camSpeedLag,clamp((s.speed-34)/44,0,1)*.58-s.brake*.32,ease(5.5,dt));
+let yaw=s.yaw+bike.rotation.y-driftCamYaw,alt=.235+s.pitch;const len=Math.hypot(7.5+camSpeedLag,1.8);baseCam.set(Math.sin(yaw)*len*Math.cos(alt),len*Math.sin(alt),Math.cos(yaw)*len*Math.cos(alt)).add(follow);
 const camStation=s.distance-baseCam.z;baseCam.y=Math.max(.65,baseCam.y,surface(baseCam.x,camStation)+.85);
 const curvePeek=(reset||touring)?0:clamp(s.aheadCurv*140,-1.15,1.15);
 aim.set(center(s.distance+10)+s.lane-1.40+curvePeek,1.93,-10);aim.lerp(target,Math.min(1,Math.abs(s.yaw)*.84+Math.abs(s.pitch)*.55));const vista=touring?T.MathUtils.smoothstep(tourTime,0,1.8)*(1-T.MathUtils.smoothstep(tourTime,3.6,6.6)):tourExit>=0?exitZoom*(1-T.MathUtils.smoothstep(tourExit,0,.65)):0;
@@ -9726,9 +9893,10 @@ if(!reset&&s.running){
  const lhNear=lighthouseEstate.visible?(1-T.MathUtils.smoothstep(Math.abs(lhZ+35),30,140)):0;
  sound.update(dt,s,weather,{bridgeZ,shelterNear:shelter.visible&&Math.abs(shelterZ)<10,depotId:Math.floor((s.distance+80)/266),millNear,aqNear,lhNear,abbeyCue:aqueductEstate.visible&&aqZ>-55&&aqZ<-25,lighthouseCue:lighthouseEstate.visible&&lhZ>-60&&lhZ<-30,lap});
 }
-if(s.time-hudTime>.08||reset){const kmh=Math.round(s.speed*3.6),vEl=el("v");if(vEl){vEl.textContent=kmh;vEl.classList.toggle("hot",kmh>=210);}const gb=el("gearBadge");if(gb)gb.textContent=kmh>=235?"MAX":kmh>=185?"G5":kmh>=140?"G4":kmh>=95?"G3":kmh>=55?"G2":"G1";const rTicks=el("rpmTicks");if(rTicks){const lit=Math.round(clamp(kmh/275,0,1)*12);const cs=rTicks.children;for(let i=0;i<cs.length;i++){cs[i].className='rpmTick'+(i<lit?(i>=10?' red':i>=8?' hi':' on'):'');}}el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent=s.points+" 分 · 邮包 "+s.delivered+(s.feverTimer>0?" · 狂热×2":"");const inTutor=s.mode==='tutor'&&s.running&&!touring;const paceOn=!inTutor&&s.time<=paceUntil;const windOn=!inTutor&&!paceOn&&s.windDir!==0;const sharp=!inTutor&&!paceOn&&!windOn&&s.running&&!touring&&s.speed>26&&Math.abs(s.aheadCurv)>.0052;const cc=el("cornerCue");if(cc){cc.classList.toggle("show",sharp);if(sharp)cc.textContent=s.aheadCurv>0?"前方急右弯 · 准备起漂":"前方急左弯 · 准备起漂";}const tb=el("turboBar");if(tb){tb.value=s.turboTimer>0?1:s.turboCharge;tb.classList.toggle("t2",s.turboCharge>=.55&&s.turboCharge<.90);tb.classList.toggle("t3",s.turboCharge>=.90||s.turboPower>=70);}const sb=el("streakBadge");if(sb)sb.textContent=s.streak>1?("×"+s.streak):"";const cw=el("comboWrap"),cf=el("comboFill");if(cw&&cf){cw.classList.toggle("show",s.streak>1&&s.comboTimer>0);cf.style.width=(clamp(s.comboTimer/6,0,1)*100).toFixed(0)+"%";}const rm=el("routeMap"),rd=el("routeDot");if(rm&&rd){rm.classList.toggle("show",s.mode==='race'&&s.running&&!touring);rd.style.left=(clamp(s.distance/2160,0,1)*100).toFixed(1)+"%";}const pd=el("paceDelta");if(pd&&!paceOn)pd.className="";const rt=el("raceTimer");if(rt){rt.style.display=(s.mode==='race'||s.mode==='tutor')?'inline':'none';if(s.mode==='race'){rt.textContent=s.timeLeft.toFixed(1)+"s";rt.classList.toggle("low",s.timeLeft<8);}else if(s.mode==='tutor'){rt.textContent="实操教学";rt.classList.remove("low");}}const rb=el("raceBar");if(rb)rb.value=clamp(s.distance/2160,0,1);const bp=el("bountyPill");if(bp){bp.classList.toggle("show",s.running&&!touring&&!inTutor);bp.textContent="悬赏 · "+activeBounty.label+" ("+activeBounty.cur+"/"+activeBounty.goal+")";}const wb=el("windBanner");if(wb){wb.classList.toggle("show",windOn);if(windOn)wb.textContent=s.windDir>0?"左侧强阵风 · 反打方向稳住":"右侧强阵风 · 反打方向稳住";}const cb=el("cwwBtn");if(cb)cb.classList.toggle("show",s.running&&!touring&&s.cwwWindow>0);const gc=el("guideCue");if(gc){gc.classList.remove("show");}const tc=el("tutorCard");if(tc){tc.classList.toggle("show",inTutor);if(inTutor){const step=s.tutorStep,dots=el("tutorDots")?.children;if(dots)for(let i=0;i<dots.length;i++)dots[i].className='tutorDot'+(i<step?' done':i===step?' cur':'');const tag=el("tutorStepTag"),tit=el("tutorTitle"),dsc=el("tutorDesc"),fil=el("tutorFill"),doneR=el("tutorDoneRow"),skp=el("tutorSkip");if(tag)tag.textContent=step<5?('风邮驾校 '+(step+1)+' / 5'):'风邮驾校 · 全科通关';if(skp)skp.style.display=step<5?'inline-block':'none';if(doneR)doneR.classList.toggle("show",step>=5);let title="",desc="",prog=0,urgent=false;const mob=isTouchDev;if(step===0){title="第 1 步 · 轻松压弯转向";desc=mob?'点击下方 <span class="kbd">左</span> <span class="kbd">右</span> 体验压弯转向（已开启自动巡航）':'车辆已自动巡航！轻按 <span class="kbd">A</span> <span class="kbd">D</span> 左右压弯感受顺滑转向（按住 <span class="kbd">W</span> 可额外提速）';prog=s.tutorProg;}else if(step===1){title="第 2 步 · 甩尾漂移与松漂小喷";if(s.turboCharge>=.22){desc=mob?'听见叮声、火花已满！立刻<b>松开「漂移」</b>触发小喷！':'听见叮声、火花已满！立刻<b>松开 <span class="kbd">空格</span></b> 触发漂移小喷！';urgent=true;}else{desc=mob?'长按 <span class="kbd">漂移</span> + 左右转向擦出火花蓄满一段气槽':'按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，听见清脆「叮」声后松开';}prog=clamp(s.turboCharge/.24,0,1);}else if(step===2){title="第 3 步 · 王牌技巧 CWW 超级双喷";if(s.cwwWindow>0){desc=mob?'就是现在！立刻点击 <span class="kbd">双喷</span> 触发 284 KM/H 超级双喷！':'就是现在（已放慢时间）！再轻点一下 <span class="kbd">空格</span>（或 <span class="kbd">Shift</span>）触发 284 KM/H 双喷！';urgent=true;prog=1;}else if(s.turboCharge>=.22){desc='火花已满！松开 <span class="kbd">空格</span> 后，马上再点一下 <span class="kbd">空格</span> 接双喷！';urgent=true;prog=.75;}else{desc='按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，松开后紧接着再点一下 <span class="kbd">空格</span>';prog=clamp(s.turboCharge/.24,0,1)*.65;}}else if(step===3){title="第 4 步 · 坡道飞跃与空中 360° 特技";if(s.jumpY>.42&&!s.airTrickDone){desc='腾空时刻（已放慢时间）！立刻按一下 <span class="kbd">空格</span> 施展空中 360° 特技！';urgent=true;prog=.85;}else{desc='正前方路中央已生成专属练习坡道！对准冲上坡道腾空后按 <span class="kbd">空格</span>';prog=s.jumpY>.1?.5:.25;}}else if(step===4){title="第 5 步 · 驿站精准抛投派件";if(inDeliv){desc='已进入右侧金色驿站光环！按 <span class="kbd">J</span>（或点屏幕）抛投邮包拆封首封信笺！';urgent=true;prog=.92;}else{desc='右侧前方 <b>'+Math.max(0,Math.round(depRem))+' m</b> 处亮起金色驿站光环，靠近后按 <span class="kbd">J</span> 抛投邮包';prog=clamp(1-depRem/90,0,1)*.7;}}else{title="风邮使考核通关 · 奖励 +200 生涯积分";desc='只需 A/D、空格、J 三键即可畅玩全关卡！随时开启 2.16km 三世界限时竞速。';prog=1;}if(tit)tit.textContent=title;if(dsc)dsc.innerHTML=desc;if(fil)fil.style.width=(clamp(prog,0,1)*100).toFixed(0)+'%';tc.classList.toggle("action",urgent&&s.tutorPassTimer<=0);tc.classList.toggle("pass",s.tutorPassTimer>0||step>=5);}}const klS=el("klSteer"),klSp=el("klSpace"),klT=el("klThrow"),klG=el("klGas");if(klS)klS.className='klItem'+((keys.has('a')||keys.has('d')||keys.has('arrowleft')||keys.has('arrowright'))?' on':'');if(klSp)klSp.className='klItem'+(keys.has(' ')?' on':(s.cwwWindow>0||s.jumpY>.42)?' hot':'');if(klT)klT.className='klItem'+(keys.has('j')?' on':inDeliv?' hot':'');if(klG)klG.className='klItem'+((keys.has('w')||keys.has('arrowup'))?' on':'');const dv=el("dangerVignette");if(dv){dv.classList.toggle("hit",s.hitFlash>.15);dv.classList.toggle("fever",s.feverTimer>0&&s.hitFlash<=.15);}const db=el("deliverBtn");if(db){db.classList.toggle("show",inDeliv);if(inDeliv)db.textContent=(depRem>=4&&depRem<=36)?"精准抛投 +5s [J]":"抛投邮包 +3s [J]";}const chEl=el("chapterLabel");const chD=mod(s.distance,2160),chIdxNow=chD<620?0:chD<1300?1:2;if(chEl)chEl.textContent=chIdxNow===0?"风车谷":chIdxNow===1?"云岚古道":"布里吉斯湾";syncChapterTheme(chIdxNow,!reset);const cbBan=el("chapterBanner");if(cbBan&&s.time>bannerUntil)cbBan.classList.remove("show");el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
+if(s.time-hudTime>.08||reset){const kmh=Math.round(s.speed*3.6),vEl=el("v");if(vEl){vEl.textContent=kmh;vEl.classList.toggle("hot",kmh>=210);}const gb=el("gearBadge");if(gb)gb.textContent=kmh>=235?"MAX":kmh>=185?"G5":kmh>=140?"G4":kmh>=95?"G3":kmh>=55?"G2":"G1";const rTicks=el("rpmTicks");if(rTicks){const lit=Math.round(clamp(kmh/275,0,1)*12);const cs=rTicks.children;for(let i=0;i<cs.length;i++){cs[i].className='rpmTick'+(i<lit?(i>=10?' red':i>=8?' hi':' on'):'');}}el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent=s.points+" 分 · 邮包 "+s.delivered+(s.feverTimer>0?" · 狂热×2":"");const inTutor=s.mode==='tutor'&&s.running&&!touring;const paceOn=!inTutor&&s.time<=paceUntil;const windOn=!inTutor&&!paceOn&&s.windDir!==0;const sharp=!inTutor&&!paceOn&&!windOn&&s.running&&!touring&&s.speed>26&&Math.abs(s.aheadCurv)>.0052;const cc=el("cornerCue");if(cc){cc.classList.toggle("show",sharp);if(sharp)cc.textContent=s.aheadCurv>0?"前方急右弯 · 准备起漂":"前方急左弯 · 准备起漂";}const tb=el("turboBar");if(tb){tb.value=s.turboTimer>0?1:s.turboCharge;tb.classList.toggle("t2",s.turboCharge>=.55&&s.turboCharge<.90);tb.classList.toggle("t3",s.turboCharge>=.90||s.turboPower>=70);}const sb=el("streakBadge");if(sb)sb.textContent=s.streak>1?("×"+s.streak):"";const cw=el("comboWrap"),cf=el("comboFill");if(cw&&cf){cw.classList.toggle("show",s.streak>1&&s.comboTimer>0);cf.style.width=(clamp(s.comboTimer/6,0,1)*100).toFixed(0)+"%";}const rm=el("routeMap"),rd=el("routeDot");if(rm&&rd){rm.classList.toggle("show",s.mode==='race'&&s.running&&!touring);rd.style.left=(clamp(s.distance/2160,0,1)*100).toFixed(1)+"%";}const pd=el("paceDelta");if(pd&&!paceOn)pd.className="";const rt=el("raceTimer");if(rt){rt.style.display=(s.mode==='race'||s.mode==='tutor')?'inline':'none';if(s.mode==='race'){rt.textContent=s.timeLeft.toFixed(1)+"s";rt.classList.toggle("low",s.timeLeft<8);}else if(s.mode==='tutor'){rt.textContent="实操教学";rt.classList.remove("low");}}const rb=el("raceBar");if(rb)rb.value=clamp(s.distance/2160,0,1);const bp=el("bountyPill");if(bp){bp.classList.toggle("show",s.running&&!touring&&!inTutor);bp.textContent="悬赏 · "+activeBounty.label+" ("+activeBounty.cur+"/"+activeBounty.goal+")";}const wb=el("windBanner");if(wb){wb.classList.toggle("show",windOn);if(windOn)wb.textContent=s.windDir>0?"左侧强阵风 · 反打方向稳住":"右侧强阵风 · 反打方向稳住";}const cb=el("cwwBtn");if(cb)cb.classList.toggle("show",s.running&&!touring&&s.cwwWindow>0);const gc=el("guideCue");if(gc){gc.classList.remove("show");}const tc=el("tutorCard");if(tc){tc.classList.toggle("show",inTutor);if(inTutor){const step=s.tutorStep,dots=el("tutorDots")?.children;if(dots)for(let i=0;i<dots.length;i++)dots[i].className='tutorDot'+(i<step?' done':i===step?' cur':'');const tag=el("tutorStepTag"),tit=el("tutorTitle"),dsc=el("tutorDesc"),fil=el("tutorFill"),doneR=el("tutorDoneRow"),skp=el("tutorSkip");if(tag)tag.textContent=step<5?('风邮驾校 '+(step+1)+' / 5'):'风邮驾校 · 全科通关';if(skp)skp.style.display=step<5?'inline-block':'none';if(doneR)doneR.classList.toggle("show",step>=5);let title="",desc="",prog=0,urgent=false;const mob=isTouchDev;if(step===0){title="第 1 步 · 轻松压弯转向";desc=mob?'点击下方 <span class="kbd">左</span> <span class="kbd">右</span> 体验压弯转向（已开启自动巡航）':'车辆已自动巡航！轻按 <span class="kbd">A</span> <span class="kbd">D</span> 左右压弯感受顺滑转向（按住 <span class="kbd">W</span> 可额外提速）';prog=s.tutorProg;}else if(step===1){title="第 2 步 · 甩尾漂移与松漂小喷";if(s.turboCharge>=.22){desc=mob?'听见叮声、火花已满！立刻<b>松开「漂移」</b>触发小喷！':'听见叮声、火花已满！立刻<b>松开 <span class="kbd">空格</span></b> 触发漂移小喷！';urgent=true;}else{desc=mob?'长按 <span class="kbd">漂移</span> + 左右转向擦出火花蓄满一段气槽':'按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，听见清脆「叮」声后松开';}prog=clamp(s.turboCharge/.24,0,1);}else if(step===2){title="第 3 步 · 王牌技巧 CWW 超级双喷";if(s.cwwWindow>0){desc=mob?'就是现在！立刻点击 <span class="kbd">双喷</span> 触发 284 KM/H 超级双喷！':'就是现在（已放慢时间）！再轻点一下 <span class="kbd">空格</span>（或 <span class="kbd">Shift</span>）触发 284 KM/H 双喷！';urgent=true;prog=1;}else if(s.turboCharge>=.22){desc='火花已满！松开 <span class="kbd">空格</span> 后，马上再点一下 <span class="kbd">空格</span> 接双喷！';urgent=true;prog=.75;}else{desc='按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，松开后紧接着再点一下 <span class="kbd">空格</span>';prog=clamp(s.turboCharge/.24,0,1)*.65;}}else if(step===3){title="第 4 步 · 坡道飞跃与空中 360° 特技";if(s.jumpY>.42&&!s.airTrickDone){desc='腾空时刻（已放慢时间）！立刻按一下 <span class="kbd">空格</span> 施展空中 360° 特技！';urgent=true;prog=.85;}else{desc='正前方路中央已生成专属练习坡道！对准冲上坡道腾空后按 <span class="kbd">空格</span>';prog=s.jumpY>.1?.5:.25;}}else if(step===4){title="第 5 步 · 驿站精准抛投派件";if(inDeliv){desc='已进入右侧金色驿站光环！按 <span class="kbd">J</span>（或点屏幕）抛投邮包拆封首封信笺！';urgent=true;prog=.92;}else{desc='右侧前方 <b>'+Math.max(0,Math.round(depRem))+' m</b> 处亮起金色驿站光环，靠近后按 <span class="kbd">J</span> 抛投邮包';prog=clamp(1-depRem/90,0,1)*.7;}}else{title="风邮使考核通关 · 奖励 +200 生涯积分";desc='只需 A/D、空格、J 三键即可畅玩全关卡！随时开启 2.16km 三世界限时竞速。';prog=1;}if(tit)tit.textContent=title;if(dsc)dsc.innerHTML=desc;if(fil)fil.style.width=(clamp(prog,0,1)*100).toFixed(0)+'%';tc.classList.toggle("action",urgent&&s.tutorPassTimer<=0);tc.classList.toggle("pass",s.tutorPassTimer>0||step>=5);}}const klS=el("klSteer"),klSp=el("klSpace"),klT=el("klThrow"),klG=el("klGas");if(klS)klS.className='klItem'+((keys.has('a')||keys.has('d')||keys.has('arrowleft')||keys.has('arrowright'))?' on':'');if(klSp)klSp.className='klItem'+(keys.has(' ')?' on':(s.cwwWindow>0||s.jumpY>.42)?' hot':'');if(klT)klT.className='klItem'+(keys.has('j')?' on':inDeliv?' hot':'');if(klG)klG.className='klItem'+((keys.has('w')||keys.has('arrowup'))?' on':'');const dv=el("dangerVignette");if(dv){dv.classList.toggle("hit",s.hitFlash>.15);dv.classList.toggle("fever",s.feverTimer>0&&s.hitFlash<=.15);dv.classList.toggle("sonic",kmh>=250&&s.hitFlash<=.15&&s.feverTimer<=0);}const db=el("deliverBtn");if(db){db.classList.toggle("show",inDeliv);if(inDeliv)db.textContent=(depRem>=4&&depRem<=36)?"精准抛投 +5s [J]":"抛投邮包 +3s [J]";}const chEl=el("chapterLabel");const chD=mod(s.distance,2160),chIdxNow=chD<620?0:chD<1300?1:2;if(chEl)chEl.textContent=chIdxNow===0?"风车谷":chIdxNow===1?"云岚古道":"布里吉斯湾";syncChapterTheme(chIdxNow,!reset);const cbBan=el("chapterBanner");if(cbBan&&s.time>bannerUntil)cbBan.classList.remove("show");el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
 function frame(now){if(!state.running)return;let dt=Math.min((now-last)/1000,.2);last=now;avgDt=avgDt*.94+dt*.06;drsCool-=dt;if(drsCool<=0&&qualityMode!=='high'&&avgDt>.028&&dynScale>.74){dynScale=Math.max(.72,+(dynScale-.14).toFixed(2));resize();drsCool=4.5;}update(dt);draw(dt);raf=requestAnimationFrame(frame);}
 applyLivery(career.livery);resize();draw(0,true);
+canvas.classList.add("ready");
 el("go").textContent="出发";el("go").disabled=false;addEventListener("resize",()=>{resize();draw(0,true);});
 setTimeout(()=>{if(state.running)return;try{const gl=R.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info'),rend=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER));if(/swiftshader|software|llvmpipe/i.test(rend))return;const warm=[turboFlames,driftSparks,driftSkids,driftSmoke,tailRibbons,brakeBloom,feverHalo,landRing,parcelTrail,thrownParcel,rollingBoulder,rollerHalo,confettiLetters,terminusArch,chronoPortal,warpStars].filter(Boolean);const prev=warm.map(o=>o.visible);for(const o of warm)o.visible=true;R.compile(scene,cam);for(let i=0;i<warm.length;i++)warm[i].visible=prev[i];}catch{}},450);
 // QA_HOOK
