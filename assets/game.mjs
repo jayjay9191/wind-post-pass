@@ -3022,6 +3022,28 @@ mailBeaconMesh.visible=false;strip.add(mailBeaconMesh);
 const mailGroundRingMat=new T.MeshBasicMaterial({color:'#ffe07a',transparent:true,opacity:.68,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
 const mailGroundRing=new T.Mesh(new T.RingGeometry(1.35,1.95,32).rotateX(-Math.PI/2),mailGroundRingMat);
 mailGroundRing.visible=false;strip.add(mailGroundRing);
+// Giant rotating 3D golden wax-sealed envelope floating 3.8m above the Postal Depot mailbox (unmistakable from 150m away!)
+const mailFloatSignGeo=mergeSimple([
+ [box,0,0,0,1.55,1.02,.16,'#fbf0d4'],
+ [box,0,.22,.09,1.42,.08,.05,'#c9402e'],
+ [cyl,0,-.02,.10,.22,.06,.22,'#c43424'],
+ [new T.TorusGeometry(1.08,.055,8,24),0,0,0,1,1,1,'#ffd966']
+]);
+const mailFloatSign=new T.Mesh(mailFloatSignGeo,new T.MeshBasicMaterial({vertexColors:true}));
+mailFloatSign.visible=false;strip.add(mailFloatSign);
+// Mario Kart / Burnout Risk-Reward Glowing Road Boost Pads on outer lines!
+const boostPadTex=brushTexture(128,256,(g,w,h)=>{
+ g.fillStyle='rgba(12,38,48,.55)';g.fillRect(0,0,w,h);
+ g.strokeStyle='#54f0ff';g.lineWidth=6;g.strokeRect(4,4,w-8,h-8);
+ for(let y=28;y<h-10;y+=54){
+  g.fillStyle=y%108<54?'#ffe066':'#5cf6ff';
+  g.beginPath();g.moveTo(w*.5,y);g.lineTo(w-18,y+28);g.lineTo(w-18,y+42);g.lineTo(w*.5,y+16);g.lineTo(18,y+42);g.lineTo(18,y+28);g.closePath();g.fill();
+ }
+});
+const boostPadMat=new T.MeshBasicMaterial({map:boostPadTex,transparent:true,opacity:.90,blending:T.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4});
+const boostPads=new T.InstancedMesh(new T.PlaneGeometry(1.75,4.8).rotateX(-Math.PI/2),boostPadMat,6);
+boostPads.frustumCulled=false;strip.add(boostPads);
+const activeBoostPads=[];
 
 // 5) 3D Parabolic Flying Express Mail Parcel (kraft box + crimson twine + wax seal stamp + twin flutter wing tags!)
 const thrownParcel=new T.Group();thrownParcel.visible=false;scene.add(thrownParcel);
@@ -3241,7 +3263,22 @@ function stockGameplayProps(origin){
   mailBeaconMesh.visible=true;
   mailGroundRing.position.set(bx,by+.09,origin-depotS);
   mailGroundRing.visible=true;
- }else{mailBeaconMesh.visible=false;mailGroundRing.visible=false;}
+  mailFloatSign.position.set(bx,by+4.3,origin-depotS);
+  mailFloatSign.visible=true;
+ }else{mailBeaconMesh.visible=false;mailGroundRing.visible=false;mailFloatSign.visible=false;}
+ // Populate Risk-Reward Glowing Road Boost Pads on outer lines (every 84m, clear of depots & bridges!)
+ let bpCnt=0;activeBoostPads.length=0;
+ const bpStart=Math.max(2,Math.floor((origin-12)/84));
+ for(let bIdx=bpStart;bIdx*84<origin+185&&bpCnt<6;bIdx++){
+  const bs=bIdx*84+24;
+  if(Math.abs(mod(bs-169+246,492)-246)<24)continue;
+  if(Math.abs(mod(bs-63+133,266)-133)<24)continue;
+  const side=(bIdx%2===0)?1:-1,lane=side*1.82;
+  const bx=center(bs)+lane,by=surface(bx,bs)+.055;
+  put(boostPads,bpCnt++,bx,by,origin-bs,1,1,1,0,-Math.atan(slope(bs)),0);
+  activeBoostPads.push({id:'bp'+bIdx,s:bs,lane});
+ }
+ boostPads.count=bpCnt;boostPads.instanceMatrix.needsUpdate=true;
  // Populate 3-World Hero Roadside Signature Architecture (Ch1 Lantern Wayposts / Ch2 Shrine Toriis / Ch3 Chiral Spires)!
  let wpCnt=0,trCnt=0,crCnt=0;
  const archStart=Math.max(4,Math.floor((origin-10)/44));
@@ -8549,6 +8586,7 @@ const DIFFS={
 };
 const BOUNTY_POOL=[
  {type:'cww',label:'触发 1 次 CWW 双喷',goal:1,pts:150,sec:4.0},
+ {type:'pad',label:'踩中 2 次涡轮加速带',goal:2,pts:130,sec:3.5},
  {type:'nearmiss',label:'完成 2 次极限擦肩',goal:2,pts:130,sec:3.5},
  {type:'chime',label:'拾取 5 枚风邮金铃',goal:5,pts:110,sec:3.0},
  {type:'trick',label:'完成 1 次空中 360° 特技',goal:1,pts:150,sec:4.0},
@@ -8809,6 +8847,7 @@ function finishRace(timedOut=false){
  if(el('fTopKmh'))el('fTopKmh').textContent=Math.max(state.topKmh,Math.round(state.speed*3.6))+' KM/H';
  const uLines=[];
  if(newRecord)uLines.push('刷新个人最佳纪录！');
+ if(!timedOut&&rank!=='S'){const gap=rank==='A'?(1100-state.points):rank==='B'?(700-state.points):(400-state.points);const nxt=rank==='A'?'S':rank==='B'?'A':'B';uLines.push('距 '+nxt+' 级仅差 '+Math.max(1,gap)+' 分');}
  if(newlyUnlocked.length)uLines.push('解锁车漆：'+newlyUnlocked.join('、'));
  if(newBadges.length)uLines.push('解锁勋章：'+newBadges.join('、'));
  if(el('finishUnlock'))el('finishUnlock').textContent=uLines.join(' · ');
@@ -8932,6 +8971,7 @@ function cycleWeather(){
 if(el("chapterLabel"))el("chapterLabel").onclick=()=>{if(state.running){const chD=mod(state.distance,2160);jumpChapter(chD<620?1:chD<1300?2:0);}};
 if(el("weatherLabel"))el("weatherLabel").onclick=()=>{if(state.running)cycleWeather();};
 if(el("deliverBtn"))el("deliverBtn").onclick=e=>{e.stopPropagation();throwParcel();};
+if(el("depotMarker"))el("depotMarker").onclick=e=>{e.stopPropagation();throwParcel();};
 if(el("padThrow"))el("padThrow").onpointerdown=e=>{e.stopPropagation();throwParcel();};
 if(el("cwwBtn"))el("cwwBtn").onclick=e=>{e.stopPropagation();triggerCWW();};
 if(el("padCww"))el("padCww").onpointerdown=e=>{e.stopPropagation();triggerCWW();};
@@ -8993,12 +9033,13 @@ if(s.introTimer>0){
  return;
 }
 if(s.tutorPassTimer>0)s.tutorPassTimer=Math.max(0,s.tutorPassTimer-rawDt);
-let tutorSlow=1;
+let tutorSlow=1,coachKey="",coachMsg="";
 if(s.mode==='tutor'&&s.running&&!touring&&s.tutorPassTimer<=0){
- if(s.tutorStep===2&&s.cwwWindow>0)tutorSlow=.45;
- else if(s.tutorStep===3&&s.jumpY>.42&&!s.airTrickDone)tutorSlow=.42;
- else if(s.tutorStep===4){const dr=nextDepotDist()-s.distance;if(dr>=4&&dr<=45)tutorSlow=.55;}
+ if(s.tutorStep===2&&s.cwwWindow>0){tutorSlow=.45;coachKey=isTouchDev?"点双喷":"空格 / Shift";coachMsg="就是现在！立刻再按一下触发 284 KM/H 超级双喷！";}
+ else if(s.tutorStep===3&&s.jumpY>.42&&!s.airTrickDone){tutorSlow=.42;coachKey=isTouchDev?"点漂移":"空格";coachMsg="腾空时刻！立刻按一下施展空中 360° 特技！";}
+ else if(s.tutorStep===4){const dr=nextDepotDist()-s.distance;if(dr>=4&&dr<=45){tutorSlow=.55;coachKey=isTouchDev?"点抛投":"J 键";coachMsg="右侧就是红邮筒！立刻按 J 抛投邮包！";}}
 }
+s.coachKey=coachKey;s.coachMsg=coachMsg;s.coachSlow=tutorSlow<.99;
 const dt=(s.climaxTimer>0?.22:tutorSlow)*rawDt;
 let dir=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft"));
 const braking=keys.has("s")||keys.has("arrowdown"),sprint=keys.has("shift"),gas=keys.has("w")||keys.has("arrowup");
@@ -9178,11 +9219,25 @@ if(!touring&&tourExit<0){
       showToast("撞击路障 · 扣时 -"+pen.toFixed(1)+"s",1.4);
      }
     }else if(minLat<2.15){
-     const g=addPoints(20,'极限擦肩');addTime(1.4);s.streak++;checkFever();s.turboCharge=Math.min(1,s.turboCharge+.28);
+     const g=addPoints(30,'极限擦肩');addTime(1.5);s.streak++;checkFever();s.turboCharge=Math.min(1,s.turboCharge+.35);
+     s.turboTimer=Math.max(s.turboTimer,.75);
      if(sound.nearMiss)sound.nearMiss();
-     showToast("极限擦肩 · +"+g+" · 计时 +1.4s",1.2);
+     showToast("极限擦肩 · +"+g+" · 氮气+35% · 计时 +1.5s",1.2);
      progBounty('nearmiss',1);
     }
+   }
+  }
+ }
+ // Risk-Reward Outer-Apex Glowing Road Boost Pads (Mario Kart / Burnout surge!)
+ if(typeof activeBoostPads!=='undefined'&&s.jumpY<.35){
+  for(const bp of activeBoostPads){
+   if(hitSlots.has(bp.id))continue;
+   if(Math.abs(s.distance-bp.s)<3.0&&Math.abs(s.lane-bp.lane)<1.25){
+    hitSlots.add(bp.id);
+    const g=addPoints(40,'涡轮加速带');addTime(1.2);s.streak++;checkFever();
+    s.turboCharge=Math.min(1,s.turboCharge+.35);
+    triggerTurbo(1.45,"涡轮加速带 · +"+g+" · 计时 +1.2s",72);
+    progBounty('pad',1);
    }
   }
  }
@@ -9426,6 +9481,10 @@ if(typeof mailGroundRing!=='undefined'&&mailGroundRing.visible){
  const grP=1+.14*Math.sin(s.time*6.2)+(inDeliv?.22:0);
  mailGroundRing.scale.set(grP,grP,1);
  mailGroundRingMat.opacity=inDeliv?.88:.48;
+}
+if(typeof mailFloatSign!=='undefined'&&mailFloatSign.visible){
+ mailFloatSign.rotation.y=s.time*2.2;
+ mailFloatSign.position.y=surface(mailFloatSign.position.x,nextDepotDist())+4.25+Math.sin(s.time*4.2)*.26;
 }
 bikeWake.value.set(bike.position.x,bike.position.z,clamp((s.speed-8)/26,0,1.35)*(s.jumpY>.4?.2:1),strip.position.z);
 land.position.set(bike.position.x*.92,0,0);
@@ -9683,7 +9742,10 @@ if(!reset&&s.running){
  const lhNear=lighthouseEstate.visible?(1-T.MathUtils.smoothstep(Math.abs(lhZ+35),30,140)):0;
  sound.update(dt,s,weather,{bridgeZ,shelterNear:shelter.visible&&Math.abs(shelterZ)<10,depotId:Math.floor((s.distance+80)/266),millNear,aqNear,lhNear,abbeyCue:aqueductEstate.visible&&aqZ>-55&&aqZ<-25,lighthouseCue:lighthouseEstate.visible&&lhZ>-60&&lhZ<-30,lap});
 }
-if(s.time-hudTime>.08||reset){const kmh=Math.round(s.speed*3.6),vEl=el("v");if(vEl){vEl.textContent=kmh;vEl.classList.toggle("hot",kmh>=210);}const gb=el("gearBadge");if(gb)gb.textContent=kmh>=235?"MAX":kmh>=185?"G5":kmh>=140?"G4":kmh>=95?"G3":kmh>=55?"G2":"G1";const rTicks=el("rpmTicks");if(rTicks){const lit=Math.round(clamp(kmh/275,0,1)*12);const cs=rTicks.children;for(let i=0;i<cs.length;i++){cs[i].className='rpmTick'+(i<lit?(i>=10?' red':i>=8?' hi':' on'):'');}}el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent=s.points+" 分 · 邮包 "+s.delivered+(s.feverTimer>0?" · 狂热×2":"");const inTutor=s.mode==='tutor'&&s.running&&!touring;const paceOn=!inTutor&&s.time<=paceUntil;const windOn=!inTutor&&!paceOn&&s.windDir!==0;const sharp=!inTutor&&!paceOn&&!windOn&&s.running&&!touring&&s.speed>26&&Math.abs(s.aheadCurv)>.0052;const cc=el("cornerCue");if(cc){cc.classList.toggle("show",sharp);if(sharp)cc.textContent=s.aheadCurv>0?"前方急右弯 · 准备起漂":"前方急左弯 · 准备起漂";}const tb=el("turboBar");if(tb){tb.value=s.turboTimer>0?1:s.turboCharge;tb.classList.toggle("t2",s.turboCharge>=.55&&s.turboCharge<.90);tb.classList.toggle("t3",s.turboCharge>=.90||s.turboPower>=70);}const sb=el("streakBadge");if(sb)sb.textContent=s.drift>.25?(s.driftTier>=3?"三段满格！":s.driftTier===2?"二段涡轮":s.driftTier===1?"一段蓄气":"甩尾中…"):(s.streak>1?("×"+s.streak):"");const cw=el("comboWrap"),cf=el("comboFill");if(cw&&cf){cw.classList.toggle("show",s.streak>1&&s.comboTimer>0);cf.style.width=(clamp(s.comboTimer/6,0,1)*100).toFixed(0)+"%";}const rm=el("routeMap"),rd=el("routeDot");if(rm&&rd){rm.classList.toggle("show",s.mode==='race'&&s.running&&!touring);rd.style.left=(clamp(s.distance/2160,0,1)*100).toFixed(1)+"%";}const pd=el("paceDelta");if(pd&&!paceOn)pd.className="";const rt=el("raceTimer");if(rt){rt.style.display=(s.mode==='race'||s.mode==='tutor')?'inline':'none';if(s.mode==='race'){rt.textContent=s.timeLeft.toFixed(1)+"s";rt.classList.toggle("low",s.timeLeft<8);}else if(s.mode==='tutor'){rt.textContent="实操教学";rt.classList.remove("low");}}const rb=el("raceBar");if(rb)rb.value=clamp(s.distance/2160,0,1);const bp=el("bountyPill");if(bp){bp.classList.toggle("show",s.running&&!touring&&!inTutor);bp.textContent="悬赏 · "+activeBounty.label+" ("+activeBounty.cur+"/"+activeBounty.goal+")";}const wb=el("windBanner");if(wb){wb.classList.toggle("show",windOn);if(windOn)wb.textContent=s.windDir>0?"左侧强阵风 · 反打方向稳住":"右侧强阵风 · 反打方向稳住";}const cb=el("cwwBtn");if(cb)cb.classList.toggle("show",s.running&&!touring&&s.cwwWindow>0);const gc=el("guideCue");if(gc){gc.classList.remove("show");}const tc=el("tutorCard");if(tc){tc.classList.toggle("show",inTutor);if(inTutor){const step=s.tutorStep,dots=el("tutorDots")?.children;if(dots)for(let i=0;i<dots.length;i++)dots[i].className='tutorDot'+(i<step?' done':i===step?' cur':'');const tag=el("tutorStepTag"),tit=el("tutorTitle"),dsc=el("tutorDesc"),fil=el("tutorFill"),doneR=el("tutorDoneRow"),skp=el("tutorSkip");if(tag)tag.textContent=step<5?('风邮驾校 '+(step+1)+' / 5'):'风邮驾校 · 全科通关';if(skp)skp.style.display=step<5?'inline-block':'none';if(doneR)doneR.classList.toggle("show",step>=5);let title="",desc="",prog=0,urgent=false;const mob=isTouchDev;if(step===0){title="第 1 步 · 轻松压弯转向";desc=mob?'点击下方 <span class="kbd">左</span> <span class="kbd">右</span> 体验压弯转向（已开启自动巡航）':'车辆已自动巡航！轻按 <span class="kbd">A</span> <span class="kbd">D</span> 左右压弯感受顺滑转向（按住 <span class="kbd">W</span> 可额外提速）';prog=s.tutorProg;}else if(step===1){title="第 2 步 · 甩尾漂移与松漂小喷";if(s.turboCharge>=.22){desc=mob?'听见叮声、火花已满！立刻<b>松开「漂移」</b>触发小喷！':'听见叮声、火花已满！立刻<b>松开 <span class="kbd">空格</span></b> 触发漂移小喷！';urgent=true;}else{desc=mob?'长按 <span class="kbd">漂移</span> + 左右转向擦出火花蓄满一段气槽':'按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，听见清脆「叮」声后松开';}prog=clamp(s.turboCharge/.24,0,1);}else if(step===2){title="第 3 步 · 王牌技巧 CWW 超级双喷";if(s.cwwWindow>0){desc=mob?'就是现在！立刻点击 <span class="kbd">双喷</span> 触发 284 KM/H 超级双喷！':'就是现在（已放慢时间）！再轻点一下 <span class="kbd">空格</span>（或 <span class="kbd">Shift</span>）触发 284 KM/H 双喷！';urgent=true;prog=1;}else if(s.turboCharge>=.22){desc='火花已满！松开 <span class="kbd">空格</span> 后，马上再点一下 <span class="kbd">空格</span> 接双喷！';urgent=true;prog=.75;}else{desc='按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，松开后紧接着再点一下 <span class="kbd">空格</span>';prog=clamp(s.turboCharge/.24,0,1)*.65;}}else if(step===3){title="第 4 步 · 坡道飞跃与空中 360° 特技";if(s.jumpY>.42&&!s.airTrickDone){desc='腾空时刻（已放慢时间）！立刻按一下 <span class="kbd">空格</span> 施展空中 360° 特技！';urgent=true;prog=.85;}else{desc='正前方路中央已生成专属练习坡道！对准冲上坡道腾空后按 <span class="kbd">空格</span>';prog=s.jumpY>.1?.5:.25;}}else if(step===4){title="第 5 步 · 驿站精准抛投派件";if(inDeliv){desc='已进入右侧金色驿站光环！按 <span class="kbd">J</span>（或点屏幕）抛投邮包拆封首封信笺！';urgent=true;prog=.92;}else{desc='右侧前方 <b>'+Math.max(0,Math.round(depRem))+' m</b> 处亮起金色驿站光环，靠近后按 <span class="kbd">J</span> 抛投邮包';prog=clamp(1-depRem/90,0,1)*.7;}}else{title="风邮使考核通关 · 奖励 +200 生涯积分";desc='只需 A/D、空格、J 三键即可畅玩全关卡！随时开启 2.16km 三世界限时竞速。';prog=1;}if(tit)tit.textContent=title;if(dsc)dsc.innerHTML=desc;if(fil)fil.style.width=(clamp(prog,0,1)*100).toFixed(0)+'%';tc.classList.toggle("action",urgent&&s.tutorPassTimer<=0);tc.classList.toggle("pass",s.tutorPassTimer>0||step>=5);}}const klS=el("klSteer"),klSp=el("klSpace"),klT=el("klThrow"),klG=el("klGas");if(klS)klS.className='klItem'+((keys.has('a')||keys.has('d')||keys.has('arrowleft')||keys.has('arrowright'))?' on':'');if(klSp)klSp.className='klItem'+(keys.has(' ')?' on':(s.cwwWindow>0||s.jumpY>.42)?' hot':'');if(klT)klT.className='klItem'+(keys.has('j')?' on':inDeliv?' hot':'');if(klG)klG.className='klItem'+((keys.has('w')||keys.has('arrowup'))?' on':'');const dv=el("dangerVignette");if(dv){dv.classList.toggle("hit",s.hitFlash>.15);dv.classList.toggle("fever",s.feverTimer>0&&s.hitFlash<=.15);dv.classList.toggle("sonic",kmh>=250&&s.hitFlash<=.15&&s.feverTimer<=0);}const db=el("deliverBtn");if(db){db.classList.toggle("show",inDeliv);if(inDeliv)db.textContent=(depRem>=4&&depRem<=36)?"精准抛投 +5s [J]":"抛投邮包 +3s [J]";}const chEl=el("chapterLabel");const chD=mod(s.distance,2160),chIdxNow=chD<620?0:chD<1300?1:2;if(chEl)chEl.textContent=chIdxNow===0?"风车谷":chIdxNow===1?"云岚古道":"布里吉斯湾";syncChapterTheme(chIdxNow,!reset);const cbBan=el("chapterBanner");if(cbBan&&s.time>bannerUntil)cbBan.classList.remove("show");el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}}
+if(s.time-hudTime>.08||reset){const kmh=Math.round(s.speed*3.6),vEl=el("v");if(vEl){vEl.textContent=kmh;vEl.classList.toggle("hot",kmh>=210);}const gb=el("gearBadge");if(gb)gb.textContent=kmh>=235?"MAX":kmh>=185?"G5":kmh>=140?"G4":kmh>=95?"G3":kmh>=55?"G2":"G1";const rTicks=el("rpmTicks");if(rTicks){const lit=Math.round(clamp(kmh/275,0,1)*12);const cs=rTicks.children;for(let i=0;i<cs.length;i++){cs[i].className='rpmTick'+(i<lit?(i>=10?' red':i>=8?' hi':' on'):'');}}el("km").textContent=(s.distance/1000).toFixed(2)+" km";el("score").textContent=s.points+" 分 · 邮包 "+s.delivered+(s.feverTimer>0?" · 狂热×2":"");const inTutor=s.mode==='tutor'&&s.running&&!touring;const paceOn=!inTutor&&s.time<=paceUntil;const windOn=!inTutor&&!paceOn&&s.windDir!==0;const sharp=!inTutor&&!paceOn&&!windOn&&s.running&&!touring&&s.speed>26&&Math.abs(s.aheadCurv)>.0052;const cc=el("cornerCue");if(cc){cc.classList.toggle("show",sharp);if(sharp)cc.textContent=s.aheadCurv>0?"前方急右弯 · 准备起漂":"前方急左弯 · 准备起漂";}const tb=el("turboBar");if(tb){tb.value=s.turboTimer>0?1:s.turboCharge;tb.classList.toggle("t2",s.turboCharge>=.55&&s.turboCharge<.90);tb.classList.toggle("t3",s.turboCharge>=.90||s.turboPower>=70);}const sb=el("streakBadge");if(sb)sb.textContent=s.drift>.25?(s.driftTier>=3?"三段满格！":s.driftTier===2?"二段涡轮":s.driftTier===1?"一段蓄气":"甩尾中…"):(s.streak>1?("×"+s.streak):"");const cw=el("comboWrap"),cf=el("comboFill");if(cw&&cf){cw.classList.toggle("show",s.streak>1&&s.comboTimer>0);cf.style.width=(clamp(s.comboTimer/6,0,1)*100).toFixed(0)+"%";}const rm=el("routeMap"),rd=el("routeDot");if(rm&&rd){rm.classList.toggle("show",s.mode==='race'&&s.running&&!touring);rd.style.left=(clamp(s.distance/2160,0,1)*100).toFixed(1)+"%";}const pd=el("paceDelta");if(pd&&!paceOn)pd.className="";const rt=el("raceTimer");if(rt){rt.style.display=(s.mode==='race'||s.mode==='tutor')?'inline':'none';if(s.mode==='race'){rt.textContent=s.timeLeft.toFixed(1)+"s";rt.classList.toggle("low",s.timeLeft<8);}else if(s.mode==='tutor'){rt.textContent="实操教学";rt.classList.remove("low");}}const rb=el("raceBar");if(rb)rb.value=clamp(s.distance/2160,0,1);const bp=el("bountyPill"),bt=el("bountyTxt"),bf=el("bountyFill");if(bp){bp.classList.toggle("show",s.running&&!touring&&!inTutor);if(bt)bt.textContent="悬赏 · "+activeBounty.label+" ("+activeBounty.cur+"/"+activeBounty.goal+")";if(bf)bf.style.width=(clamp(activeBounty.cur/Math.max(1,activeBounty.goal),0,1)*100).toFixed(0)+"%";}const wb=el("windBanner");if(wb){wb.classList.toggle("show",windOn);if(windOn)wb.textContent=s.windDir>0?"左侧强阵风 · 反打方向稳住":"右侧强阵风 · 反打方向稳住";}const cb=el("cwwBtn");if(cb)cb.classList.toggle("show",s.running&&!touring&&s.cwwWindow>0);const gc=el("guideCue");if(gc){gc.classList.remove("show");}const tc=el("tutorCard");if(tc){tc.classList.toggle("show",inTutor);if(inTutor){const step=s.tutorStep,dots=el("tutorDots")?.children;if(dots)for(let i=0;i<dots.length;i++)dots[i].className='tutorDot'+(i<step?' done':i===step?' cur':'');const tag=el("tutorStepTag"),tit=el("tutorTitle"),dsc=el("tutorDesc"),fil=el("tutorFill"),doneR=el("tutorDoneRow"),skp=el("tutorSkip");if(tag)tag.textContent=step<5?('风邮驾校 '+(step+1)+' / 5'):'风邮驾校 · 全科通关';if(skp)skp.style.display=step<5?'inline-block':'none';if(doneR)doneR.classList.toggle("show",step>=5);let title="",desc="",prog=0,urgent=false;const mob=isTouchDev;if(step===0){title="第 1 步 · 轻松压弯转向";desc=mob?'点击下方 <span class="kbd">左</span> <span class="kbd">右</span> 体验压弯转向（已开启自动巡航）':'车辆已自动巡航！轻按 <span class="kbd">A</span> <span class="kbd">D</span> 左右压弯感受顺滑转向（按住 <span class="kbd">W</span> 可额外提速）';prog=s.tutorProg;}else if(step===1){title="第 2 步 · 甩尾漂移与松漂小喷";if(s.turboCharge>=.22){desc=mob?'听见叮声、火花已满！立刻<b>松开「漂移」</b>触发小喷！':'听见叮声、火花已满！立刻<b>松开 <span class="kbd">空格</span></b> 触发漂移小喷！';urgent=true;}else{desc=mob?'长按 <span class="kbd">漂移</span> + 左右转向擦出火花蓄满一段气槽':'按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，听见清脆「叮」声后松开';}prog=clamp(s.turboCharge/.24,0,1);}else if(step===2){title="第 3 步 · 王牌技巧 CWW 超级双喷";if(s.cwwWindow>0){desc=mob?'就是现在！立刻点击 <span class="kbd">双喷</span> 触发 284 KM/H 超级双喷！':'就是现在（已放慢时间）！再轻点一下 <span class="kbd">空格</span>（或 <span class="kbd">Shift</span>）触发 284 KM/H 双喷！';urgent=true;prog=1;}else if(s.turboCharge>=.22){desc='火花已满！松开 <span class="kbd">空格</span> 后，马上再点一下 <span class="kbd">空格</span> 接双喷！';urgent=true;prog=.75;}else{desc='按住 <span class="kbd">空格</span> + <span class="kbd">A / D</span> 甩尾蓄气，松开后紧接着再点一下 <span class="kbd">空格</span>';prog=clamp(s.turboCharge/.24,0,1)*.65;}}else if(step===3){title="第 4 步 · 坡道飞跃与空中 360° 特技";if(s.jumpY>.42&&!s.airTrickDone){desc='腾空时刻（已放慢时间）！立刻按一下 <span class="kbd">空格</span> 施展空中 360° 特技！';urgent=true;prog=.85;}else{desc='正前方路中央已生成专属练习坡道！对准冲上坡道腾空后按 <span class="kbd">空格</span>';prog=s.jumpY>.1?.5:.25;}}else if(step===4){title="第 5 步 · 驿站精准抛投派件";if(inDeliv){desc='已进入右侧金色驿站光环！按 <span class="kbd">J</span>（或点屏幕）抛投邮包拆封首封信笺！';urgent=true;prog=.92;}else{desc='右侧前方 <b>'+Math.max(0,Math.round(depRem))+' m</b> 处亮起金色驿站光环，靠近后按 <span class="kbd">J</span> 抛投邮包';prog=clamp(1-depRem/90,0,1)*.7;}}else{title="风邮使考核通关 · 奖励 +200 生涯积分";desc='只需 A/D、空格、J 三键即可畅玩全关卡！随时开启 2.16km 三世界限时竞速。';prog=1;}if(tit)tit.textContent=title;if(dsc)dsc.innerHTML=desc;if(fil)fil.style.width=(clamp(prog,0,1)*100).toFixed(0)+'%';tc.classList.toggle("action",urgent&&s.tutorPassTimer<=0);tc.classList.toggle("pass",s.tutorPassTimer>0||step>=5);}}const klS=el("klSteer"),klSp=el("klSpace"),klT=el("klThrow"),klG=el("klGas");if(klS)klS.className='klItem'+((keys.has('a')||keys.has('d')||keys.has('arrowleft')||keys.has('arrowright'))?' on':'');if(klSp)klSp.className='klItem'+(keys.has(' ')?' on':(s.cwwWindow>0||s.jumpY>.42)?' hot':'');if(klT)klT.className='klItem'+(keys.has('j')?' on':inDeliv?' hot':'');if(klG)klG.className='klItem'+((keys.has('w')||keys.has('arrowup'))?' on':'');const dv=el("dangerVignette");if(dv){dv.classList.toggle("hit",s.hitFlash>.15);dv.classList.toggle("coach",!!s.coachSlow&&s.hitFlash<=.15);dv.classList.toggle("fever",s.feverTimer>0&&s.hitFlash<=.15&&!s.coachSlow);dv.classList.toggle("sonic",kmh>=250&&s.hitFlash<=.15&&s.feverTimer<=0&&!s.coachSlow);}const db=el("deliverBtn");if(db){db.classList.toggle("show",inDeliv);if(inDeliv)db.textContent=(depRem>=4&&depRem<=36)?"精准抛投 +5s [J]":"抛投邮包 +3s [J]";}const chEl=el("chapterLabel");const chD=mod(s.distance,2160),chIdxNow=chD<620?0:chD<1300?1:2;if(chEl)chEl.textContent=chIdxNow===0?"风车谷":chIdxNow===1?"云岚古道":"布里吉斯湾";syncChapterTheme(chIdxNow,!reset);const cbBan=el("chapterBanner");if(cbBan&&s.time>bannerUntil)cbBan.classList.remove("show");el("gauge").value=s.w;if(s.time>noticeUntil)el("toast").textContent="";hudTime=s.time;}
+// Per-frame 60/144 FPS crisp updates for Center Slow-Mo Coach & 3D Screen-Projected Mailbox Waypoint Marker!
+const smc=el("slowMoCoach");if(smc){const on=!!s.coachSlow&&s.running&&!touring;smc.classList.toggle("show",on);if(on){if(el("smcKey"))el("smcKey").textContent=s.coachKey;if(el("smcMsg"))el("smcMsg").textContent=s.coachMsg;}}
+const dm=el("depotMarker");if(dm){const dS=nextDepotDist(),remM=dS-s.distance,showM=s.running&&!touring&&remM>2&&remM<145&&!deliveredDepots.has(depId);if(showM){const bx=center(dS)+5.65,by=surface(bx,dS)+3.6;tempV.set(bx,by,s.distance-dS).project(cam);if(tempV.z<1){const sx=clamp((tempV.x*.5+.5)*innerWidth,95,innerWidth-95),sy=clamp((-.5*tempV.y+.5)*innerHeight,92,innerHeight-110);dm.style.left=sx.toFixed(0)+'px';dm.style.top=sy.toFixed(0)+'px';dm.className='show'+(remM<=36?' hot':remM<=58?' near':'');const dp=el('dmPill');if(dp)dp.textContent=remM<=36?'★ 按 [J] 精准抛投 +5s！':remM<=58?('右侧邮筒 '+Math.round(remM)+'m · 准备按 [J]'):('右侧驿站邮筒 · '+Math.round(remM)+'m');}else dm.className='';}else dm.className='';}}
 function frame(now){if(!state.running)return;let dt=Math.min((now-last)/1000,.2);last=now;avgDt=avgDt*.94+dt*.06;drsCool-=dt;if(drsCool<=0&&qualityMode!=='high'&&avgDt>.028&&dynScale>.74){dynScale=Math.max(.72,+(dynScale-.14).toFixed(2));resize();drsCool=4.5;}update(dt);draw(dt);raf=requestAnimationFrame(frame);}
 applyLivery(career.livery);resize();draw(0,true);
 canvas.classList.add("ready");
