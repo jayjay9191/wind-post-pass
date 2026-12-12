@@ -1403,12 +1403,12 @@ swardMat.onBeforeCompile=shader=>{
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
   vec3 vDir=normalize(vViewPosition);
   vec3 sunV=normalize((viewMatrix*vec4(gSunDir,0.)).xyz);
-  float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.32))),2.8);
-  float windSheen=smoothstep(.36,.94,vWindWave)*(vBladeTip*vBladeTip);
-  float dewGlint=pow(max(1e-4,dot(reflect(-sunV,normal),vDir)),14.)*vBladeTip*.18;
-  vec3 sssTint=mix(vec3(.52,.60,.18),vec3(.78,.52,.18),chapterMix.y);
-  sssTint=mix(sssTint,vec3(.24,.34,.22),chapterMix.z);
-  reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*(sssTint*sss*.85+vec3(.28,.33,.13)*windSheen+vec3(.38,.42,.26)*dewGlint)*vBladeTip;`);
+  float sss=pow(max(1e-4,dot(vDir,-normalize(sunV+normal*.32))),2.6);
+  float windSheen=smoothstep(.30,.92,vWindWave)*(vBladeTip*vBladeTip);
+  float dewGlint=pow(max(1e-4,dot(reflect(-sunV,normal),vDir)),14.)*vBladeTip*.24;
+  vec3 sssTint=mix(vec3(.62,.72,.20),vec3(.88,.56,.18),chapterMix.y);
+  sssTint=mix(sssTint,vec3(.26,.40,.30),chapterMix.z);
+  reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*(sssTint*sss*1.02+vec3(.34,.40,.16)*windSheen+vec3(.42,.46,.28)*dewGlint)*vBladeTip;`);
 };
 const vergeBands=matchMedia('(pointer:coarse)').matches?3:6,swardRows=58;
 const sward=new T.InstancedMesh(swardGeo,swardMat,swardRows*2*vergeBands);sward.frustumCulled=false;sward.receiveShadow=true;strip.add(sward);
@@ -2259,7 +2259,7 @@ shrubMat.onBeforeCompile=shader=>{
    float rimS=pow(max(1e-4,1.-abs(dot(normal,vN))),2.6)*shH;
    vec3 sssCol=mix(vec3(.54,.60,.16),vec3(.96,.34,.08),chapterMix.y);
    sssCol=mix(sssCol,vec3(.20,.36,.28),chapterMix.z);
-   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(sssCol*bLit*.65+vec3(.22,.24,.10)*rimS);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*directionalLights[0].color*(sssCol*bLit*.82+vec3(.28,.32,.14)*rimS);
    if(chapterMix.z>.02)reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.32,.48,.46)*rimS*chapterMix.z;
    #endif`);
 };
@@ -3058,25 +3058,53 @@ const thrownParcel=new T.Group();thrownParcel.visible=false;scene.add(thrownParc
  const pGlow=new T.Mesh(round,new T.MeshBasicMaterial({color:'#ffd866',transparent:true,opacity:.52,blending:T.AdditiveBlending,depthWrite:false}));pGlow.scale.setScalar(.40);thrownParcel.add(pGlow);
 }
 
-// 6) Twin Cyan-Gold Turbo Afterburner Flames & Rear-Tire 3-Tier Drift Sparks (in scene, zero bike-vertex mutation!)
+// 6) Twin Multi-Layer Turbo Afterburner Flames (with Mach Shock-Diamond Rings!), Continuous Twin Exhaust Puffs & Soft Volumetric Drift Smoke / Sparks!
+const softPuffTex=brushTexture(128,128,(g,w,h)=>{
+ g.clearRect(0,0,w,h);
+ const gr=g.createRadialGradient(w*.5,h*.5,4,w*.5,h*.5,w*.48);
+ gr.addColorStop(0,'rgba(255,255,255,.92)');
+ gr.addColorStop(.32,'rgba(255,252,244,.58)');
+ gr.addColorStop(.68,'rgba(245,242,235,.18)');
+ gr.addColorStop(1,'rgba(245,242,235,0)');
+ g.fillStyle=gr;g.fillRect(0,0,w,h);
+});
 const turboFlames=new T.Group();turboFlames.visible=false;scene.add(turboFlames);
 const turboFlameMat=new T.MeshBasicMaterial({color:'#4ceeff',transparent:true,opacity:.88,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
-const turboCoreMat=new T.MeshBasicMaterial({color:'#fff4b8',transparent:true,opacity:.94,blending:T.AdditiveBlending,depthWrite:false});
-for(const sx of [-.20,.20]){
- const cone=new T.Mesh(new T.ConeGeometry(.082,.82,8,1,true),turboFlameMat);
- cone.rotation.x=Math.PI/2;cone.position.set(sx,.52,1.25);turboFlames.add(cone);
- const core=new T.Mesh(new T.ConeGeometry(.042,.48,6,1,true),turboCoreMat);
- core.rotation.x=Math.PI/2;core.position.set(sx,.52,1.10);turboFlames.add(core);
+const turboCoreMat=new T.MeshBasicMaterial({color:'#fff8d0',transparent:true,opacity:.96,blending:T.AdditiveBlending,depthWrite:false});
+const turboHaloMat=new T.MeshBasicMaterial({color:'#4ceeff',transparent:true,opacity:.32,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+for(const sx of [-.205,.205]){
+ const cone=new T.Mesh(new T.ConeGeometry(.088,.96,10,1,true),turboFlameMat);
+ cone.rotation.x=Math.PI/2;cone.position.set(sx,.52,1.36);turboFlames.add(cone);
+ const core=new T.Mesh(new T.ConeGeometry(.044,.56,8,1,true),turboCoreMat);
+ core.rotation.x=Math.PI/2;core.position.set(sx,.52,1.18);turboFlames.add(core);
+ const halo=new T.Mesh(new T.ConeGeometry(.145,1.18,10,1,true),turboHaloMat);
+ halo.rotation.x=Math.PI/2;halo.position.set(sx,.52,1.44);turboFlames.add(halo);
+ // Twin Mach shock-diamond rings inside the afterburner jet!
+ for(const dz of [1.14,1.34]){
+  const ring=new T.Mesh(new T.TorusGeometry(.052,.011,6,14),turboCoreMat);
+  ring.position.set(sx,.52,dz);turboFlames.add(ring);
+ }
 }
-const driftSparkMat=new T.MeshBasicMaterial({color:'#ffcf52',transparent:true,opacity:.94,blending:T.AdditiveBlending,depthWrite:false});
-const driftSparks=new T.InstancedMesh(new T.BoxGeometry(.034,.034,.30),driftSparkMat,24);
+// Continuous Twin Tailpipe Exhaust Puffs (soft feathered sprites billowing from both brass muffler tips!)
+const exhaustPuffMat=new T.MeshBasicMaterial({map:softPuffTex,color:'#f2ece0',transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide});
+const tailpipePuffs=new T.InstancedMesh(new T.PlaneGeometry(.46,.46),exhaustPuffMat,24);
+tailpipePuffs.frustumCulled=false;scene.add(tailpipePuffs);
+// Brief amber-orange exhaust backfire flash right at both tailpipe mouths on decel pops!
+const backfireMat=new T.MeshBasicMaterial({map:softPuffTex,color:'#ff9638',transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+const backfireGlow=new T.Group();backfireGlow.visible=false;scene.add(backfireGlow);
+for(const sx of [-.205,.205]){
+ const bf=new T.Mesh(new T.PlaneGeometry(.38,.38),backfireMat);
+ bf.position.set(sx,.52,1.08);backfireGlow.add(bf);
+}
+const driftSparkMat=new T.MeshBasicMaterial({color:'#ffcf52',transparent:true,opacity:.96,blending:T.AdditiveBlending,depthWrite:false});
+const driftSparks=new T.InstancedMesh(new T.BoxGeometry(.028,.028,.44),driftSparkMat,28);
 driftSparks.frustumCulled=false;driftSparks.visible=false;scene.add(driftSparks);
-// 6.5) QQ-Speed Drift Twin Ground Skid Marks, Billowing Tire Smoke & Fever Overdrive Golden Aura!
+// 6.5) QQ-Speed Drift Twin Ground Skid Marks, Silky Volumetric Tire Smoke & Fever Overdrive Golden Aura!
 const driftSkidMat=new T.MeshBasicMaterial({color:'#1c1814',transparent:true,opacity:.48,depthWrite:false});
 const driftSkids=new T.InstancedMesh(new T.PlaneGeometry(.15,.72).rotateX(-Math.PI/2),driftSkidMat,36);
 driftSkids.frustumCulled=false;driftSkids.visible=false;scene.add(driftSkids);
-const driftSmokeMat=new T.MeshBasicMaterial({color:'#f2f0e6',transparent:true,opacity:.36,depthWrite:false});
-const driftSmoke=new T.InstancedMesh(new T.DodecahedronGeometry(.22,0),driftSmokeMat,18);
+const driftSmokeMat=new T.MeshBasicMaterial({map:softPuffTex,color:'#f6f2e8',transparent:true,opacity:.54,depthWrite:false,side:T.DoubleSide});
+const driftSmoke=new T.InstancedMesh(new T.PlaneGeometry(.78,.78),driftSmokeMat,20);
 driftSmoke.frustumCulled=false;driftSmoke.visible=false;scene.add(driftSmoke);
 const feverHaloMat=new T.MeshBasicMaterial({color:'#ffd24c',transparent:true,opacity:.34,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
 const feverHalo=new T.Mesh(new T.TorusGeometry(1.08,.07,8,28).rotateX(Math.PI/2),feverHaloMat);
@@ -3199,8 +3227,8 @@ headlampCone.rotation.x=Math.PI/2-.12;headlampCone.visible=false;scene.add(headl
 const guideWindMat=new T.MeshBasicMaterial({color:'#fff6dc',transparent:true,opacity:.28,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
 const depotWindRibbons=new T.InstancedMesh(new T.PlaneGeometry(.085,3.2).rotateX(-Math.PI/2),guideWindMat,10);
 depotWindRibbons.frustumCulled=false;scene.add(depotWindRibbons);
-const roadDustMat=new T.MeshBasicMaterial({color:'#e8d4ad',transparent:true,opacity:.26,depthWrite:false});
-const roadDust=new T.InstancedMesh(new T.DodecahedronGeometry(.16,0),roadDustMat,16);
+const roadDustMat=new T.MeshBasicMaterial({map:softPuffTex,color:'#ebd8b2',transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide});
+const roadDust=new T.InstancedMesh(new T.PlaneGeometry(.62,.62),roadDustMat,18);
 roadDust.frustumCulled=false;roadDust.visible=false;scene.add(roadDust);
 // 6.15) Living Day/Night Micro-Fauna: Sunlit Drifting Dandelion Pollen by day -> Glowing Emerald-Gold Fireflies at night!
 const fireflyMat=new T.MeshBasicMaterial({color:'#fff8d6',transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false});
@@ -6406,17 +6434,21 @@ function courierMotion(time,speed,roll){
  }
  slingPos.needsUpdate=true;slingGeo.computeVertexNormals();
 
+ // Expressive cornering head-look toward apex + high-speed aerodynamic tuck & turbo scarf whip!
+ const turboWhip=state.turboTimer>0?1.45:1.0;
+ courierHead.rotation.y=clamp(-roll*.38,-.24,.24);
+ courierHead.rotation.x=clamp(clamp((speed-32)/36,0,1)*.11+(state.turboTimer>0?.06:0),0,.18);
  // Primary long dramatic streaming crimson wool scarf tail (broader, richer wind ribbon in chase silhouette!)
  for(let i=0;i<scarfPos.count;i++){
   const u=scarfBase.getX(i),v=scarfBase.getY(i)-.5,weight=u*u*(3-2*u);
-  const gust=Math.sin(u*7.2-time*3.05-travel*.042);
-  const ripple=Math.sin(u*12.5-time*3.95-travel*.074);
-  const twist=weight*(.44+.22*wind)*gust*rainLoad;
+  const gust=Math.sin(u*7.2-time*(3.05*turboWhip)-travel*.042);
+  const ripple=Math.sin(u*12.5-time*(3.95*turboWhip)-travel*.074);
+  const twist=weight*(.44+.22*wind*turboWhip)*gust*rainLoad;
   const width=(.138+.052*Math.sin(Math.min(1,u*3.2)*Math.PI*.5)-.042*u)*(1-.16*u**5);
   const capeClear=.168*Math.sin(Math.min(1,u*2.4)*Math.PI*.5);
-  const x=-.088-u*(.48-.08*wind)+weight*(.105*gust-.42*roll)+v*width*twist;
-  const y=1.735-u*(.155-.095*wind)+weight*(.105*gust+.032*ripple)*rainLoad+v*width*(1-.38*Math.abs(twist))+.016*gust*(1-4*v*v)*u;
-  const z=.085+capeClear+u*(.76+.32*wind)+v*width*.68*ripple*weight-(1-Math.min(1,Math.abs(v)*2))*.065*u**7;
+  const x=-.088-u*(.48-.08*wind)+weight*(.115*gust*turboWhip-.42*roll)+v*width*twist;
+  const y=1.735-u*(.155-.095*wind)+weight*(.110*gust*turboWhip+.036*ripple)*rainLoad+v*width*(1-.38*Math.abs(twist))+.016*gust*(1-4*v*v)*u;
+  const z=.085+capeClear+u*(.76+.36*wind*turboWhip)+v*width*.68*ripple*weight-(1-Math.min(1,Math.abs(v)*2))*.065*u**7;
   scarfPos.setXYZ(i,x,y,z);
  }
  scarfPos.needsUpdate=true;scarfGeo.computeVertexNormals();
@@ -8666,7 +8698,7 @@ function triggerCWW(){
  state.cwwWindow=0;state.cwwCount++;
  if(!career.learnedCww){career.learnedCww=true;saveCareer();}
  state.turboTimer=Math.max(state.turboTimer,isLegend?2.95:2.65);state.turboPower=isLegend?81:79;
- state.wheelie=.14;state.suspVel-=1.8;
+ state.wheelie=.14;state.suspVel-=1.8;state.landSquash=Math.max(state.landSquash,.75);
  chronoWarpKick=Math.max(chronoWarpKick,.72);stampKick=1.0;
  const g=addPoints(isLegend?85:65,isLegend?'传奇 CWW':'超级双喷');addTime(isLegend?1.8:1.5);state.streak++;checkFever();
  if(sound.cwwBoost)sound.cwwBoost();
@@ -9235,7 +9267,7 @@ if(!touring&&tourExit<0){
    if(Math.abs(s.distance-bp.s)<3.0&&Math.abs(s.lane-bp.lane)<1.25){
     hitSlots.add(bp.id);
     const g=addPoints(40,'涡轮加速带');addTime(1.2);s.streak++;checkFever();
-    s.turboCharge=Math.min(1,s.turboCharge+.35);
+    s.turboCharge=Math.min(1,s.turboCharge+.35);state.landSquash=Math.max(state.landSquash,.62);
     triggerTurbo(1.45,"涡轮加速带 · +"+g+" · 计时 +1.2s",72);
     progBounty('pad',1);
    }
@@ -9286,24 +9318,55 @@ function draw(dt,reset=false){const s=state,c=Math.floor(s.distance/20);if(c!==c
 bike.position.set(center(s.distance)+s.lane,.035+(reset?0:(s.jumpY+s.suspY-s.landSquash*.055)),0);
 const airPitch=reset?0:clamp(s.jumpVel*.024+s.wheelie+s.pitchBike-s.brake*.048,-.16,.28);
 bike.rotation.set(airPitch,-Math.atan(slope(s.distance))-(reset?0:((s.laneVel||0)*.022+s.driftSlip+s.airSpin)),s.roll,"YXZ");
-// Sync Twin Cyan-Gold Turbo Afterburner Flames, Rear-Tire 3-Tier Drift Sparks, Flying Express Mail Parcel & Depot Beacon!
+// Sync Twin Multi-Layer Turbo Afterburner Flames, Continuous Twin Tailpipe Exhaust Puffs, Backfire Pop Glow & 28-Spark Drift Trails!
 turboFlames.visible=!reset&&s.turboTimer>.02;
 if(turboFlames.visible){
  turboFlames.position.copy(bike.position);turboFlames.rotation.copy(bike.rotation);
- const fl=.82+.35*Math.sin(s.time*54)+.18*Math.cos(s.time*83);
- turboFlames.scale.set(1,1,fl*Math.min(1.38,s.turboTimer*1.5+.45));
+ const fl=.84+.34*Math.sin(s.time*58)+.18*Math.cos(s.time*89);
+ const fCol=s.feverTimer>0||s.turboPower>=80?'#d86cff':s.turboPower>=70?'#4ceeff':'#ffbc42';
+ turboFlameMat.color.set(fCol);if(typeof turboHaloMat!=='undefined')turboHaloMat.color.set(fCol);
+ turboFlames.scale.set(1,1,fl*Math.min(1.48,s.turboTimer*1.5+.52));
+}
+if(typeof tailpipePuffs!=='undefined'){
+ tailpipePuffs.visible=!reset&&s.running;
+ if(tailpipePuffs.visible){
+  const spdN=clamp(s.speed/55,0,1),accBoost=clamp((s.accel||0)/16,0,1);
+  const coldAir=weather.rain>.3||mountainU.mChapter.value.z>.4;
+  exhaustPuffMat.color.set(s.turboTimer>0?'#d8f6ff':coldAir?'#e4eef4':'#f2ece0');
+  exhaustPuffMat.opacity=(.24+spdN*.18+accBoost*.16)*(s.turboTimer>0?.75:1);
+  for(let i=0;i<24;i++){
+   const pipe=(i%2===0)?-.205:.205;
+   const age=mod(s.time*(2.8+spdN*2.4+hash(i*13)*1.1)+i*.0417,1);
+   const spread=(hash(i*19)-.5)*(.08+age*.44);
+   const ex=bike.position.x+pipe+spread-s.roll*.12;
+   const ey=bike.position.y+.50+age*(.34+.26*hash(i*23));
+   const ez=bike.position.z+1.06+age*(1.35+spdN*2.4);
+   const sc=(.32+age*1.35)*(1-age*.48);
+   put(tailpipePuffs,i,ex,ey,ez,sc,sc,1,0,0,age*1.8+i);
+  }
+  tailpipePuffs.instanceMatrix.needsUpdate=true;
+ }
+}
+if(typeof backfireGlow!=='undefined'){
+ const bfOn=!reset&&s.running&&s.speed>36&&(s.accel||0)<-6&&Math.sin(s.time*38)>.45;
+ backfireGlow.visible=bfOn;
+ if(bfOn){
+  backfireGlow.position.copy(bike.position);backfireGlow.rotation.copy(bike.rotation);
+  backfireMat.opacity=.72+.25*Math.sin(s.time*62);
+  const bSc=.85+.45*Math.random();backfireGlow.scale.set(bSc,bSc,1);
+ }
 }
 driftSparks.visible=!reset&&s.drift>.25&&s.jumpY<=.08&&s.speed>18;
 if(driftSparks.visible){
  driftSparkMat.color.set(s.turboCharge>=.90?'#ff66f4':s.turboCharge>=.55?'#4ceeff':'#ffcf52');
- for(let i=0;i<24;i++){
-  const age=mod(s.time*(2.4+hash(i*17)*1.8)+i*.137,1);
+ for(let i=0;i<28;i++){
+  const age=mod(s.time*(2.6+hash(i*17)*1.9)+i*.113,1);
   const sideBias=-Math.sign(s.driftSlip||s.steer||1);
-  const sx=bike.position.x+sideBias*(.22+age*(.85+hash(i*29)*.95))+(hash(i*13)-.5)*.32;
-  const sy=bike.position.y+.12+age*(.55+hash(i*23)*.65)-age*age*.55;
-  const sz=bike.position.z+.82+age*(1.8+hash(i*31)*1.6);
-  const sc=(1-age)*(.75+.55*hash(i*41));
-  put(driftSparks,i,sx,Math.max(.05,sy),sz,sc,sc,sc*(1+age*1.4),0,sideBias*.35,0);
+  const sx=bike.position.x+sideBias*(.20+age*(1.05+hash(i*29)*1.15))+(hash(i*13)-.5)*.34;
+  const sy=bike.position.y+.12+age*(.62+hash(i*23)*.72)-age*age*.62;
+  const sz=bike.position.z+.82+age*(2.1+hash(i*31)*1.9);
+  const sc=(1-age)*(.78+.58*hash(i*41));
+  put(driftSparks,i,sx,Math.max(.05,sy),sz,sc,sc,sc*(1.2+age*1.6),0,sideBias*.35,0);
  }
  driftSparks.instanceMatrix.needsUpdate=true;
 }
@@ -9326,15 +9389,15 @@ driftSkids.visible=!reset&&skCnt>0;driftSkids.count=skCnt;if(skCnt>0)driftSkids.
 driftSmoke.visible=activeDrift;
 if(driftSmoke.visible){
  const chD=mod(s.distance,2160);
- driftSmokeMat.color.set(chD<620?'#f5ecd6':chD<1300?'#e87c46':'#b8ecff');
- for(let i=0;i<18;i++){
-  const age=mod(s.time*(2.1+hash(i*19)*1.3)+i*.11,1);
+ driftSmokeMat.color.set(chD<620?'#f6eedb':chD<1300?'#f09662':'#cceeff');
+ for(let i=0;i<20;i++){
+  const age=mod(s.time*(2.2+hash(i*19)*1.4)+i*.05,1);
   const sideBias=-Math.sign(s.driftSlip||s.steer||1);
-  const sx=bike.position.x+sideBias*(.18+age*1.15)+(hash(i*37)-.5)*.45;
-  const sy=bike.position.y+.18+age*.95;
-  const sz=bike.position.z+.95+age*2.8;
-  const sc=(.35+age*1.45)*(1-age*.65);
-  put(driftSmoke,i,sx,sy,sz,sc,sc*.75,sc,age*2,i,age*1.5);
+  const sx=bike.position.x+sideBias*(.18+age*1.35)+(hash(i*37)-.5)*.52;
+  const sy=bike.position.y+.24+age*1.05;
+  const sz=bike.position.z+.95+age*3.1;
+  const sc=(.48+age*1.65)*(1-age*.42);
+  put(driftSmoke,i,sx,sy,sz,sc,sc,1,0,0,age*2.2+i);
  }
  driftSmoke.instanceMatrix.needsUpdate=true;
 }
@@ -9441,16 +9504,16 @@ if(typeof roadDust!=='undefined'){
  const dustOn=!reset&&s.jumpY<=.08&&s.speed>22;
  roadDust.visible=dustOn;
  if(dustOn){
-  const chD=mod(s.distance,2160);
-  roadDustMat.color.set(weather.rain>.35?'#cce4ee':chD<620?'#e6cfa3':chD<1300?'#d96c38':'#98bec8');
-  roadDustMat.opacity=(.14+clamp((s.speed-22)/45,0,1)*.18)*(weather.rain>.35?1.25:1);
-  for(let i=0;i<16;i++){
-   const age=mod(s.time*(2.2+hash(i*17)*1.4)+i*.0625,1);
-   const dx=bike.position.x+(hash(i*23)-.5)*(.38+age*1.15);
-   const dy=bike.position.y+.12+age*.72;
-   const dz=bike.position.z+1.05+age*3.6;
-   const sc=(.35+age*1.25)*(1-age*.55);
-   put(roadDust,i,dx,dy,dz,sc,sc*.7,sc,age*2,i,age);
+  const chD=mod(s.distance,2160),wetMist=weather.rain>.30;
+  roadDustMat.color.set(wetMist?'#d8eef8':chD<620?'#ecd6aa':chD<1300?'#e68852':'#b4d4de');
+  roadDustMat.opacity=(.24+clamp((s.speed-22)/45,0,1)*.26)*(wetMist?1.25:1);
+  for(let i=0;i<18;i++){
+   const age=mod(s.time*(2.4+hash(i*17)*1.5)+i*.0555,1);
+   const dx=bike.position.x+(hash(i*23)-.5)*(.36+age*1.35);
+   const dy=bike.position.y+.20+age*(wetMist?1.15:.85);
+   const dz=bike.position.z+1.05+age*(wetMist?4.4:3.8);
+   const sc=(.45+age*1.55)*(1-age*.45);
+   put(roadDust,i,dx,dy,dz,sc,sc,1,0,0,age*1.8+i);
   }
   roadDust.instanceMatrix.needsUpdate=true;
  }
